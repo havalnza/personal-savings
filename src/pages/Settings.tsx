@@ -1,3 +1,4 @@
+import { ask } from '../components/Confirm'
 import { Database, Download, Monitor, Moon, Pencil, Plus, RotateCcw, Sun, Trash2, Upload } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button, Card, ColorPicker, EmojiBadge, EmojiPicker, Field, IconButton, Input, Money, PageHeader, SectionTitle, Segmented, Select, Sheet, Toggle } from '../components/ui'
@@ -106,7 +107,7 @@ export default function Settings() {
     try {
       const parsed = JSON.parse(await file.text()) as AppData
       if (!Array.isArray(parsed.transactions) || !parsed.settings) throw new Error('bad')
-      if (!confirm('Replace all current data with this backup?')) return
+      if (!(await ask({ title: 'Restore this backup?', message: 'All current data will be replaced. You can undo right after.', confirmLabel: 'Restore' }))) return
       actions.replaceAll(parsed)
     } catch {
       toast('That file isn’t a Pocketwise backup', { tone: 'error' })
@@ -168,7 +169,7 @@ export default function Settings() {
               <Money value={balances.get(a.id) ?? 0} className="text-sm font-semibold" />
               <IconButton label="Edit account" onClick={() => setAcc({ open: true, item: a })}><Pencil size={15} /></IconButton>
               {data.accounts.length > 1 && (
-                <IconButton label="Delete account" className="hover:text-bad" onClick={() => confirm(`Delete ${a.name}? Its transactions move to another account.`) && actions.deleteAccount(a.id)}><Trash2 size={15} /></IconButton>
+                <IconButton label="Delete account" className="hover:text-bad" onClick={async () => (await ask({ title: `Delete ${a.name}?`, message: 'Its transactions move to another account.', confirmLabel: 'Delete', danger: true })) && actions.deleteAccount(a.id)}><Trash2 size={15} /></IconButton>
               )}
             </div>
           ))}
@@ -207,8 +208,8 @@ export default function Settings() {
           <Button onClick={() => download(`pocketwise-transactions-${stamp}.csv`, '﻿' + toCSV(data, data.transactions), 'text/csv;charset=utf-8')}><Download size={16} /> Export CSV</Button>
         </div>
         <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-5">
-          <Button onClick={() => confirm('Replace your data with fresh sample data?') && actions.loadSample()}><RotateCcw size={16} /> Load sample data</Button>
-          <Button variant="danger" onClick={() => confirm('Delete ALL transactions, pots, paydays and settings? You can undo right after.') && actions.clearAll()}>
+          <Button onClick={async () => (await ask({ title: 'Load sample data?', message: 'Your current data will be replaced with fresh sample data. You can undo right after.', confirmLabel: 'Load sample' })) && actions.loadSample()}><RotateCcw size={16} /> Load sample data</Button>
+          <Button variant="danger" onClick={async () => (await ask({ title: 'Clear all data?', message: 'This deletes every transaction, pot, payday and rule on this device. You can undo right after.', confirmLabel: 'Clear everything', danger: true })) && actions.clearAll()}>
             <Trash2 size={16} /> Clear all data
           </Button>
         </div>

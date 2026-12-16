@@ -1,3 +1,4 @@
+import { ask } from '../components/Confirm'
 import { ArrowDownLeft, ArrowLeft, ArrowLeftRight, ArrowUpRight, Banknote, Pencil, Plus, Target, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -77,8 +78,8 @@ export default function PotDetail() {
   const plan = goalPlan(pot, balance)
   const ratio = pot.goal ? balance / pot.goal : 0
 
-  const remove = () => {
-    if (!confirm(`Delete “${pot.name}”? Its transactions are kept but no longer linked to a pot.`)) return
+  const remove = async () => {
+    if (!(await ask({ title: `Delete “${pot.name}”?`, message: 'Its transactions are kept but no longer linked to a pot. Its rules are removed from your income sources.', confirmLabel: 'Delete pot', danger: true }))) return
     actions.deletePot(pot.id)
     nav('/pots')
   }

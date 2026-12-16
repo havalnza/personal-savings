@@ -1,3 +1,4 @@
+import { ask } from '../components/Confirm'
 import { AlertTriangle, ArrowDown, ArrowUp, Banknote, Pencil, Plus, Star, Trash2, Zap } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -268,8 +269,8 @@ export default function Income() {
                   size="sm"
                   variant="ghost"
                   className="ml-auto text-bad"
-                  onClick={() => {
-                    if (confirm(`Delete “${s.name}”? Past paydays stay in your history.`)) actions.deleteIncomeSource(s.id)
+                  onClick={async () => {
+                    if (await ask({ title: `Delete “${s.name}”?`, message: 'Past paydays stay in your history.', confirmLabel: 'Delete', danger: true })) actions.deleteIncomeSource(s.id)
                   }}
                 >
                   <Trash2 size={15} />

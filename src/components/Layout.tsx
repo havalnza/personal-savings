@@ -1,3 +1,4 @@
+import { ConfirmHost } from './Confirm'
 import {
   ArrowLeftRight,
   BarChart3,
@@ -111,6 +112,7 @@ export function Layout() {
       </nav>
 
       <TransactionForm />
+      <ConfirmHost />
       <Toaster />
     </div>
   )
