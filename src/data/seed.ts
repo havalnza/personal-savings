@@ -43,15 +43,15 @@ export function defaultSettings(currency = DEFAULT_CURRENCY.currency, locale = D
   return { currency, locale, theme: 'system', hideBalance: false, monthlyBudget: C(3200), weekly: defaultWeeklyPlan() }
 }
 
-/** Personal cash 30,000 IQD a week and car gas 25,000 IQD a week (scaled for other currencies). */
+/** Personal cash and car gas lines; the user chooses the weekly amounts. */
 export function defaultWeeklyPlan(): WeeklyPlan {
   return {
     buckets: [
       {
-        id: 'wk_personal', name: 'Personal cash', icon: 'wallet', color: P(0), amount: C(86),
+        id: 'wk_personal', name: 'Personal cash', icon: 'wallet', color: P(0), amount: 0,
         categoryIds: ['cat_dining', 'cat_shopping', 'cat_fun', 'cat_personal', 'cat_gifts', 'cat_transport', 'cat_other'],
       },
-      { id: 'wk_gas', name: 'Car gas', icon: 'fuel', color: P(3), amount: C(71.5), categoryIds: ['cat_fuel'] },
+      { id: 'wk_gas', name: 'Car gas', icon: 'fuel', color: P(3), amount: 0, categoryIds: ['cat_fuel'] },
     ],
   }
 }

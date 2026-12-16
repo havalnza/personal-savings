@@ -101,6 +101,17 @@ function migrate(d: AppData): AppData {
       settings: { ...d.settings, weekly: d.settings?.weekly ?? base.settings.weekly },
     }
   }
+  // v4: weekly amounts are chosen by the user; clear the old example amounts (30,000 / 25,000 IQD)
+  if ((d.schemaVersion ?? 1) < 4 && d.settings?.weekly) {
+    const old: Record<string, number> = { wk_personal: 3_000_000, wk_gas: 2_500_000 }
+    d = {
+      ...d,
+      settings: {
+        ...d.settings,
+        weekly: { buckets: d.settings.weekly.buckets.map((b) => (old[b.id] === b.amount ? { ...b, amount: 0 } : b)) },
+      },
+    }
+  }
   // v1 stored emojis; v2 stores simple icon keys
   return {
     ...base,

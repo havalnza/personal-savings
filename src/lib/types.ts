@@ -191,4 +191,4 @@ export interface AppData {
   recurring: Recurring[]
 }
 
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4

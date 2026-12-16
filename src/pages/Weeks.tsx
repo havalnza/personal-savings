@@ -1,7 +1,8 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, Users } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, Users, Wallet } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { TransactionRow } from '../components/TransactionRow'
 import { WeekLines } from '../components/WeekLines'
+import { WeeklyAmountsForm, WeeklyAmountsSheet, needsWeeklyAmounts } from '../components/WeeklyAmounts'
 import { Button, Card, Empty, Field, IconButton, Input, Money, PageHeader, Sheet, cx } from '../components/ui'
 import { format, monthLabel, parseISO, todayISO } from '../lib/dates'
 import { uid } from '../lib/id'
@@ -22,6 +23,8 @@ export default function Weeks() {
   const data = useData()
   const [anchor, setAnchor] = useState(todayISO())
   const [editing, setEditing] = useState(false)
+  const [amountsOpen, setAmountsOpen] = useState(false)
+  const setup = needsWeeklyAmounts(data)
   const period: Period = useMemo(() => periodOf(data, anchor), [data, anchor])
   const weeks = useMemo(() => weeklyReport(data, period), [data, period])
   const go = (dir: 1 | -1) => setAnchor(shiftPeriod(data, period, dir).start)
@@ -46,7 +49,12 @@ export default function Weeks() {
       <PageHeader
         title="Weekly plan"
         subtitle={period.salary ? 'From one salary to the next, in 4 weeks with the same money each week' : 'Your month in 4 weeks, with the same money for each week'}
-        actions={<Button size="sm" onClick={() => setEditing(true)}><Pencil size={15} /> {t('Edit plan')}</Button>}
+        actions={
+          <>
+            {!setup && <Button size="sm" variant="primary" onClick={() => setAmountsOpen(true)}><Wallet size={15} /> {t('Change amounts')}</Button>}
+            <Button size="sm" onClick={() => setEditing(true)}><Pencil size={15} /> {t('Edit plan')}</Button>
+          </>
+        }
       />
 
       <div className="mb-4 flex items-center justify-between">
@@ -62,7 +70,13 @@ export default function Weeks() {
         <IconButton label="Next month" onClick={() => go(1)}><ChevronRight size={20} className="rtl:-scale-x-100" /></IconButton>
       </div>
 
-      {buckets.length === 0 ? (
+      {setup ? (
+        <Card className="p-5">
+          <h2 className="font-semibold">{t('Set your weekly money')}</h2>
+          <p className="mt-0.5 mb-4 text-sm text-muted">{t('Your weeks start on salary day. Choose how much you want to spend each week.')}</p>
+          <WeeklyAmountsForm submitLabel="Start my weekly plan" />
+        </Card>
+      ) : buckets.length === 0 ? (
         <Card>
           <Empty title="No weekly plan yet" action={<Button variant="primary" onClick={() => setEditing(true)}><Plus size={16} /> {t('Make a plan')}</Button>}>
             {t('Choose how much you want to spend each week, for example personal cash and car gas.')}
@@ -77,6 +91,7 @@ export default function Weeks() {
       )}
 
       <PlanForm open={editing} onClose={() => setEditing(false)} />
+      <WeeklyAmountsSheet open={amountsOpen} onClose={() => setAmountsOpen(false)} />
     </div>
   )
 }

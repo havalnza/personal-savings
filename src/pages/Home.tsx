@@ -1,5 +1,5 @@
-import { AlertTriangle, Banknote, ChevronRight, Eye, EyeOff, Minus, Moon, Plus, Settings, Sun } from 'lucide-react'
-import { useMemo } from 'react'
+import { AlertTriangle, Banknote, ChevronRight, Eye, EyeOff, Minus, Moon, Plus, Settings, Sun, Pencil } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { TransactionRow } from '../components/TransactionRow'
 import { Button, Card, Empty, IconBadge, IconButton, Money, ProgressBar, cx } from '../components/ui'
@@ -8,6 +8,7 @@ import { budgetStatuses, monthTotals, potBalances, setAsideTotal, totalBalance }
 import { nextPaydayInfo } from '../lib/ops'
 import { currentWeek } from '../lib/weeks'
 import { WeekLines } from '../components/WeekLines'
+import { WeeklyAmountsForm, WeeklyAmountsSheet, needsWeeklyAmounts } from '../components/WeeklyAmounts'
 import { parseISO, todayISO } from '../lib/dates'
 import { useColor, useData, useIsDark } from '../store/hooks'
 import { actions } from '../store/store'
@@ -26,6 +27,8 @@ export default function Home() {
   const nav = useNavigate()
   const openTx = useUI((s) => s.openTxForm)
   const { hideBalance, monthlyBudget } = data.settings
+  const [amountsOpen, setAmountsOpen] = useState(false)
+  const setup = needsWeeklyAmounts(data)
 
   const stats = useMemo(() => {
     const balance = totalBalance(data)
@@ -90,7 +93,7 @@ export default function Home() {
         </div>
         <Money value={stats.balance} className="mt-1 block text-[clamp(30px,9vw,44px)] leading-tight font-bold tracking-tight" />
         <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-          {stats.week.lines.length > 0 && (
+          {stats.week.total.amount > 0 && (
             <Link to="/weeks" className="block rounded-2xl bg-white/12 px-4 py-3 transition hover:bg-white/18">
               <div className="text-xs text-white/75">
                 {t('Left this week')} · {t('Week {n}', { n: stats.week.index + 1 })}
@@ -141,7 +144,14 @@ export default function Home() {
       </div>
 
       {/* This week */}
-      {stats.week.lines.length > 0 && (
+      {setup && (
+        <Card className="p-5">
+          <h2 className="font-semibold">{t('Set your weekly money')}</h2>
+          <p className="mt-0.5 mb-4 text-sm text-muted">{t('Your weeks start on salary day. Choose how much you want to spend each week.')}</p>
+          <WeeklyAmountsForm submitLabel="Start my weekly plan" />
+        </Card>
+      )}
+      {!setup && stats.week.lines.length > 0 && (
         <Card className="p-5">
           <div className="mb-4 flex items-baseline justify-between gap-3">
             <div>
@@ -153,8 +163,12 @@ export default function Home() {
             <Link to="/weeks" className="text-sm font-medium text-accent">{t('All 4 weeks')}</Link>
           </div>
           <WeekLines lines={stats.week.lines} compact />
+          <Button size="sm" variant="ghost" className="mt-3 w-full" onClick={() => setAmountsOpen(true)}>
+            <Pencil size={14} /> {t('Change amounts')}
+          </Button>
         </Card>
       )}
+      <WeeklyAmountsSheet open={amountsOpen} onClose={() => setAmountsOpen(false)} />
 
       {/* This month */}
       <Card className="p-5">
