@@ -1,0 +1,264 @@
+import { create } from 'zustand'
+import { emptyData, sampleData } from '../data/seed'
+import { todayISO } from '../lib/dates'
+import { uid } from '../lib/id'
+import * as ops from '../lib/ops'
+import type {
+  Account,
+  AppData,
+  Category,
+  ID,
+  IncomeSource,
+  Pot,
+  PotTransfer,
+  Recurring,
+  Settings,
+  Transaction,
+} from '../lib/types'
+import { SCHEMA_VERSION } from '../lib/types'
+import { storage } from './storage'
+import { toast } from './toast'
+
+interface UndoEntry {
+  label: string
+  data: AppData
+}
+
+interface StoreState {
+  data: AppData
+  ready: boolean
+  undoStack: UndoEntry[]
+  init: () => Promise<void>
+  /** Apply a change. If `undo` is given, the previous state can be restored from a toast. */
+  commit: (fn: (d: AppData) => AppData, undo?: string) => void
+  undo: () => void
+}
+
+let initStarted = false
+let saveTimer: ReturnType<typeof setTimeout> | undefined
+function scheduleSave(data: AppData) {
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    storage.save(data).catch((e) => console.error('Save failed', e))
+  }, 250)
+}
+if (typeof window !== 'undefined') {
+  // Flush pending writes when the tab is hidden/closed
+  const flush = () => {
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = undefined
+      storage.save(useStore.getState().data)
+    }
+  }
+  window.addEventListener('pagehide', flush)
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush())
+}
+
+function migrate(d: AppData): AppData {
+  // Future schema migrations go here, keyed on d.schemaVersion
+  return { ...emptyData(), ...d, schemaVersion: SCHEMA_VERSION, settings: { ...emptyData().settings, ...d.settings } }
+}
+
+/** Run automations that depend on the calendar: recurring transactions and auto paydays. */
+function runAutomations(d: AppData): { data: AppData; messages: string[] } {
+  const today = todayISO()
+  const messages: string[] = []
+  const r = ops.processRecurring(d, today)
+  if (r.created) messages.push(`Added ${r.created} recurring transaction${r.created > 1 ? 's' : ''}`)
+  const p = ops.processAutoPaydays(r.data, today)
+  if (p.created.length) messages.push(`Payday recorded and distributed automatically`)
+  return { data: p.data, messages }
+}
+
+export const useStore = create<StoreState>((set, get) => ({
+  data: emptyData(),
+  ready: false,
+  undoStack: [],
+  async init() {
+    if (initStarted) return
+    initStarted = true
+    let loaded: AppData | null = null
+    try {
+      loaded = await storage.load()
+    } catch (e) {
+      console.error('Load failed', e)
+    }
+    let data = loaded ? migrate(loaded) : sampleData()
+    const auto = runAutomations(data)
+    data = auto.data
+    set({ data, ready: true })
+    if (!loaded || auto.messages.length) scheduleSave(data)
+    auto.messages.forEach((m) => toast(m))
+  },
+  commit(fn, undo) {
+    const prev = get().data
+    const next = fn(prev)
+    if (next === prev) return
+    set((s) => ({ data: next, undoStack: undo ? [...s.undoStack.slice(-19), { label: undo, data: prev }] : s.undoStack }))
+    scheduleSave(next)
+    if (undo) toast(undo, { action: { label: 'Undo', onClick: () => get().undo() } })
+  },
+  undo() {
+    const stack = get().undoStack
+    const last = stack[stack.length - 1]
+    if (!last) return
+    set({ data: last.data, undoStack: stack.slice(0, -1) })
+    scheduleSave(last.data)
+    toast('Undone')
+  },
+}))
+
+const commit = (fn: (d: AppData) => AppData, undo?: string) => useStore.getState().commit(fn, undo)
+const stamp = <T extends { updatedAt: number }>(x: T): T => ({ ...x, updatedAt: Date.now() })
+const upsert = <T extends { id: ID; updatedAt: number }>(list: T[], item: T): T[] =>
+  list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? stamp(item) : x)) : [...list, stamp(item)]
+
+/* ------------------------------------------------------------------ actions */
+
+export const actions = {
+  // Transactions
+  saveTransaction(tx: Transaction, opts: { recurring?: Recurring | null } = {}) {
+    const isNew = !useStore.getState().data.transactions.some((t) => t.id === tx.id)
+    commit((d) => {
+      let next = { ...d, transactions: upsert(d.transactions, tx) }
+      if (opts.recurring) next = { ...next, recurring: upsert(next.recurring, opts.recurring) }
+      return next
+    }, isNew ? undefined : 'Transaction updated')
+    if (isNew) toast(tx.type === 'income' ? 'Income added' : tx.type === 'transfer' ? 'Transfer added' : 'Expense added')
+  },
+  deleteTransaction(id: ID) {
+    commit((d) => {
+      const tx = d.transactions.find((t) => t.id === id)
+      if (tx?.paydayId) return ops.deletePayday(d, tx.paydayId)
+      return { ...d, transactions: d.transactions.filter((t) => t.id !== id) }
+    }, 'Transaction deleted')
+  },
+  deleteTransactions(ids: ID[]) {
+    const set = new Set(ids)
+    commit((d) => ({ ...d, transactions: d.transactions.filter((t) => !set.has(t.id)) }), `${ids.length} transactions deleted`)
+  },
+  importTransactions(txs: Transaction[]) {
+    commit((d) => ({ ...d, transactions: [...d.transactions, ...txs] }), `Imported ${txs.length} transactions`)
+  },
+
+  // Pots
+  savePot(pot: Pot) {
+    const isNew = !useStore.getState().data.pots.some((p) => p.id === pot.id)
+    commit((d) => ({ ...d, pots: upsert(d.pots, pot) }), isNew ? undefined : 'Pot updated')
+    if (isNew) toast(`${pot.emoji} ${pot.name} created`)
+  },
+  deletePot(id: ID) {
+    commit(
+      (d) => ({
+        ...d,
+        pots: d.pots.filter((p) => p.id !== id),
+        transactions: d.transactions.map((t) => (t.potId === id ? { ...t, potId: undefined } : t)),
+        incomeSources: d.incomeSources.map((s) => ({ ...s, rules: s.rules.filter((r) => r.potId !== id) })),
+        recurring: d.recurring.map((r) => (r.potId === id ? { ...r, potId: undefined } : r)),
+      }),
+      'Pot deleted',
+    )
+  },
+  movePotMoney(from: ID | null, to: ID | null, amount: number, note?: string, date = todayISO()) {
+    const pt: PotTransfer = { id: uid('pt'), date, fromPotId: from, toPotId: to, amount, note, updatedAt: Date.now() }
+    commit((d) => ({ ...d, potTransfers: [...d.potTransfers, pt] }), 'Money moved')
+  },
+  deletePotTransfer(id: ID) {
+    commit((d) => ({ ...d, potTransfers: d.potTransfers.filter((p) => p.id !== id) }), 'Move deleted')
+  },
+
+  // Paydays
+  recordPayday(input: ops.PaydayInput): ID {
+    let id = ''
+    commit((d) => {
+      const r = ops.recordPayday(d, input)
+      id = r.payday.id
+      return r.data
+    })
+    return id
+  },
+  deletePayday(id: ID) {
+    commit((d) => ops.deletePayday(d, id), 'Payday deleted')
+  },
+
+  // Income sources & rules
+  saveIncomeSource(src: IncomeSource) {
+    commit((d) => ({ ...d, incomeSources: upsert(d.incomeSources, src) }))
+  },
+  deleteIncomeSource(id: ID) {
+    commit((d) => ({ ...d, incomeSources: d.incomeSources.filter((s) => s.id !== id) }), 'Income source deleted')
+  },
+
+  // Categories
+  saveCategory(c: Category) {
+    commit((d) => ({ ...d, categories: upsert(d.categories, c) }))
+  },
+  deleteCategory(id: ID) {
+    commit((d) => {
+      const cat = d.categories.find((c) => c.id === id)
+      const fallback = cat?.kind === 'income' ? 'cat_other_income' : 'cat_other'
+      return {
+        ...d,
+        categories: d.categories.filter((c) => c.id !== id),
+        transactions: d.transactions.map((t) => (t.categoryId === id ? { ...t, categoryId: fallback } : t)),
+        recurring: d.recurring.map((r) => (r.categoryId === id ? { ...r, categoryId: fallback } : r)),
+      }
+    }, 'Category deleted')
+  },
+  setBudget(categoryId: ID, limit: number | undefined) {
+    commit((d) => ({
+      ...d,
+      categories: d.categories.map((c) => (c.id === categoryId ? { ...c, monthlyLimit: limit, updatedAt: Date.now() } : c)),
+    }))
+  },
+
+  // Recurring
+  saveRecurring(r: Recurring) {
+    commit((d) => ops.processRecurring({ ...d, recurring: upsert(d.recurring, r) }, todayISO()).data)
+  },
+  deleteRecurring(id: ID) {
+    commit((d) => ({ ...d, recurring: d.recurring.filter((r) => r.id !== id) }), 'Recurring transaction deleted')
+  },
+
+  // Accounts
+  saveAccount(a: Account) {
+    commit((d) => ({ ...d, accounts: upsert(d.accounts, a) }))
+  },
+  deleteAccount(id: ID) {
+    commit((d) => {
+      if (d.accounts.length <= 1) return d
+      const fallback = d.accounts.find((a) => a.id !== id)!.id
+      return {
+        ...d,
+        accounts: d.accounts.filter((a) => a.id !== id),
+        transactions: d.transactions
+          .filter((t) => !(t.type === 'transfer' && (t.accountId === id || t.toAccountId === id)))
+          .map((t) => (t.accountId === id ? { ...t, accountId: fallback } : t)),
+      }
+    }, 'Account deleted')
+  },
+
+  // Settings
+  updateSettings(patch: Partial<Settings>) {
+    if (patch.theme) {
+      try {
+        localStorage.setItem('pw-theme', patch.theme)
+      } catch {
+        /* ignore */
+      }
+    }
+    commit((d) => ({ ...d, settings: { ...d.settings, ...patch } }))
+  },
+
+  // Data management
+  clearAll() {
+    commit(() => emptyData(), 'All data cleared')
+  },
+  loadSample() {
+    commit((d) => ({ ...sampleData(), settings: { ...sampleData().settings, theme: d.settings.theme } }), 'Sample data loaded')
+  },
+  replaceAll(data: AppData) {
+    commit(() => migrate(data), 'Backup restored')
+  },
+}

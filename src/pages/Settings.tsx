@@ -1,0 +1,223 @@
+import { Database, Download, Monitor, Moon, Pencil, Plus, RotateCcw, Sun, Trash2, Upload } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Button, Card, ColorPicker, EmojiBadge, EmojiPicker, Field, IconButton, Input, Money, PageHeader, SectionTitle, Segmented, Select, Sheet, Toggle } from '../components/ui'
+import { format } from '../lib/dates'
+import { download, toCSV } from '../lib/exporters'
+import { uid } from '../lib/id'
+import { accountBalances } from '../lib/ledger'
+import { CURRENCIES, LOCALES, centsToInput, formatMoney, parseMoney } from '../lib/money'
+import { ALL_COLORS } from '../lib/palette'
+import type { Account, AccountType, AppData, Category, ThemeMode } from '../lib/types'
+import { useColor, useData } from '../store/hooks'
+import { actions } from '../store/store'
+import { toast } from '../store/toast'
+
+function AccountForm({ open, onClose, account }: { open: boolean; onClose: () => void; account?: Account }) {
+  const [name, setName] = useState('')
+  const [emoji, setEmoji] = useState('🏦')
+  const [type, setType] = useState<AccountType>('checking')
+  const [opening, setOpening] = useState('')
+  useEffect(() => {
+    if (!open) return
+    setName(account?.name ?? '')
+    setEmoji(account?.emoji ?? '🏦')
+    setType(account?.type ?? 'checking')
+    setOpening(centsToInput(account?.openingBalance ?? 0))
+  }, [open, account])
+  const save = () => {
+    if (!name.trim()) return
+    actions.saveAccount({ id: account?.id ?? uid('acc'), name: name.trim(), emoji, type, openingBalance: parseMoney(opening) ?? 0, updatedAt: Date.now() })
+    onClose()
+  }
+  return (
+    <Sheet open={open} onClose={onClose} title={account ? 'Edit account' : 'New account'} footer={<Button variant="primary" size="lg" className="w-full" onClick={save}>Save account</Button>}>
+      <div className="space-y-4">
+        <Field label="Name"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Checking" /></Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Type">
+            <Select value={type} onChange={(e) => setType(e.target.value as AccountType)}>
+              <option value="checking">Checking</option>
+              <option value="savings">Savings</option>
+              <option value="cash">Cash</option>
+              <option value="credit">Credit card</option>
+            </Select>
+          </Field>
+          <Field label="Opening balance" hint={type === 'credit' ? 'Use a negative number for money owed' : undefined}>
+            <Input inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} />
+          </Field>
+        </div>
+        <EmojiPicker value={emoji} onChange={setEmoji} />
+      </div>
+    </Sheet>
+  )
+}
+
+function CategoryForm({ open, onClose, category }: { open: boolean; onClose: () => void; category?: Category }) {
+  const [name, setName] = useState('')
+  const [emoji, setEmoji] = useState('📦')
+  const [color, setColor] = useState(ALL_COLORS[8].light)
+  const [kind, setKind] = useState<'expense' | 'income'>('expense')
+  useEffect(() => {
+    if (!open) return
+    setName(category?.name ?? '')
+    setEmoji(category?.emoji ?? '📦')
+    setColor(category?.color ?? ALL_COLORS[8].light)
+    setKind(category?.kind ?? 'expense')
+  }, [open, category])
+  const save = () => {
+    if (!name.trim()) return
+    actions.saveCategory({ ...(category ?? {}), id: category?.id ?? uid('cat'), name: name.trim(), emoji, color, kind, updatedAt: Date.now() })
+    onClose()
+  }
+  return (
+    <Sheet open={open} onClose={onClose} title={category ? 'Edit category' : 'New category'} footer={<Button variant="primary" size="lg" className="w-full" onClick={save}>Save category</Button>}>
+      <div className="space-y-4">
+        {!category && <Segmented className="w-full" value={kind} onChange={setKind} options={[{ value: 'expense', label: 'Expense' }, { value: 'income', label: 'Income' }]} />}
+        <Field label="Name"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Pets" /></Field>
+        <div>
+          <div className="mb-2 text-[13px] font-medium text-muted">Colour</div>
+          <ColorPicker value={color} onChange={setColor} colors={ALL_COLORS} />
+          <p className="mt-2 text-xs text-faint">Grey tones are grouped under “Other” in charts.</p>
+        </div>
+        <EmojiPicker value={emoji} onChange={setEmoji} />
+      </div>
+    </Sheet>
+  )
+}
+
+export default function Settings() {
+  const data = useData()
+  const color = useColor()
+  const s = data.settings
+  const [acc, setAcc] = useState<{ open: boolean; item?: Account }>({ open: false })
+  const [cat, setCat] = useState<{ open: boolean; item?: Category }>({ open: false })
+  const [catKind, setCatKind] = useState<'expense' | 'income'>('expense')
+  const balances = accountBalances(data)
+  const stamp = format(new Date(), 'yyyy-MM-dd')
+
+  const onCurrency = (code: string) => {
+    const c = CURRENCIES.find((x) => x.code === code)
+    actions.updateSettings({ currency: code, locale: c?.locale ?? s.locale })
+  }
+
+  const exportBackup = () => download(`pocketwise-backup-${stamp}.json`, JSON.stringify(data, null, 2), 'application/json')
+  const importBackup = async (file?: File) => {
+    if (!file) return
+    try {
+      const parsed = JSON.parse(await file.text()) as AppData
+      if (!Array.isArray(parsed.transactions) || !parsed.settings) throw new Error('bad')
+      if (!confirm('Replace all current data with this backup?')) return
+      actions.replaceAll(parsed)
+    } catch {
+      toast('That file isn’t a Pocketwise backup', { tone: 'error' })
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Settings" />
+
+      <Card className="p-5">
+        <SectionTitle>Appearance</SectionTitle>
+        <div className="space-y-4">
+          <Segmented<ThemeMode>
+            className="w-full sm:w-auto"
+            value={s.theme}
+            onChange={(theme) => actions.updateSettings({ theme })}
+            options={[
+              { value: 'light', label: <span className="flex items-center justify-center gap-1.5"><Sun size={15} /> Light</span> },
+              { value: 'dark', label: <span className="flex items-center justify-center gap-1.5"><Moon size={15} /> Dark</span> },
+              { value: 'system', label: <span className="flex items-center justify-center gap-1.5"><Monitor size={15} /> System</span> },
+            ]}
+          />
+          <Toggle checked={s.hideBalance} onChange={(v) => actions.updateSettings({ hideBalance: v })} label="Privacy mode" description="Hide amounts on screen (tap the eye on Home to toggle quickly)" />
+        </div>
+      </Card>
+
+      <Card className="p-5">
+        <SectionTitle>Currency & format</SectionTitle>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Currency">
+            <Select value={s.currency} onChange={(e) => onCurrency(e.target.value)}>
+              {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
+            </Select>
+          </Field>
+          <Field label="Number format">
+            <Select value={s.locale} onChange={(e) => actions.updateSettings({ locale: e.target.value })}>
+              {LOCALES.map((l) => <option key={l} value={l}>{l} · {formatMoney(123456789, s.currency, l)}</option>)}
+            </Select>
+          </Field>
+          <div>
+            <div className="mb-1.5 text-[13px] font-medium text-muted">Preview</div>
+            <div className="num flex h-11 items-center rounded-xl bg-elev px-3 font-semibold">{formatMoney(123456, s.currency, s.locale)}</div>
+          </div>
+        </div>
+        <p className="mt-3 text-xs text-faint">Amounts are stored as whole cents, so changing currency only changes how they’re displayed — it doesn’t convert them.</p>
+      </Card>
+
+      <Card className="p-5">
+        <SectionTitle action={<Button size="sm" onClick={() => setAcc({ open: true })}><Plus size={15} /> Add</Button>}>Accounts</SectionTitle>
+        <div className="-mx-2">
+          {data.accounts.map((a) => (
+            <div key={a.id} className="flex items-center gap-3 rounded-xl px-2 py-2">
+              <EmojiBadge emoji={a.emoji} size={36} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium">{a.name}</div>
+                <div className="text-xs text-faint capitalize">{a.type}</div>
+              </div>
+              <Money value={balances.get(a.id) ?? 0} className="text-sm font-semibold" />
+              <IconButton label="Edit account" onClick={() => setAcc({ open: true, item: a })}><Pencil size={15} /></IconButton>
+              {data.accounts.length > 1 && (
+                <IconButton label="Delete account" className="hover:text-bad" onClick={() => confirm(`Delete ${a.name}? Its transactions move to another account.`) && actions.deleteAccount(a.id)}><Trash2 size={15} /></IconButton>
+              )}
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="p-5">
+        <SectionTitle action={<Button size="sm" onClick={() => setCat({ open: true })}><Plus size={15} /> Add</Button>}>Categories</SectionTitle>
+        <Segmented size="sm" value={catKind} onChange={setCatKind} options={[{ value: 'expense', label: 'Expenses' }, { value: 'income', label: 'Income' }]} />
+        <div className="mt-3 grid gap-1 sm:grid-cols-2">
+          {data.categories.filter((c) => c.kind === catKind).map((c) => (
+            <div key={c.id} className="flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-elev">
+              <EmojiBadge emoji={c.emoji} color={color(c.color)} size={34} />
+              <span className="flex-1 truncate text-sm font-medium">{c.name}</span>
+              <IconButton label={`Edit ${c.name}`} onClick={() => setCat({ open: true, item: c })}><Pencil size={15} /></IconButton>
+              {c.id !== 'cat_other' && c.id !== 'cat_other_income' && (
+                <IconButton label={`Delete ${c.name}`} className="hover:text-bad" onClick={() => actions.deleteCategory(c.id)}><Trash2 size={15} /></IconButton>
+              )}
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="p-5">
+        <SectionTitle>Your data</SectionTitle>
+        <p className="mb-4 flex items-start gap-2 text-sm text-muted">
+          <Database size={16} className="mt-0.5 shrink-0" />
+          Everything is stored on this device (IndexedDB) and works offline. {data.transactions.length} transactions, {data.pots.length} pots, {data.paydays.length} paydays.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={exportBackup}><Download size={16} /> Back up (JSON)</Button>
+          <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-line bg-card px-4 text-sm font-medium hover:bg-elev">
+            <Upload size={16} /> Restore backup
+            <input type="file" accept="application/json,.json" className="hidden" onChange={(e) => importBackup(e.target.files?.[0])} />
+          </label>
+          <Button onClick={() => download(`pocketwise-transactions-${stamp}.csv`, '﻿' + toCSV(data, data.transactions), 'text/csv;charset=utf-8')}><Download size={16} /> Export CSV</Button>
+        </div>
+        <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-5">
+          <Button onClick={() => confirm('Replace your data with fresh sample data?') && actions.loadSample()}><RotateCcw size={16} /> Load sample data</Button>
+          <Button variant="danger" onClick={() => confirm('Delete ALL transactions, pots, paydays and settings? You can undo right after.') && actions.clearAll()}>
+            <Trash2 size={16} /> Clear all data
+          </Button>
+        </div>
+      </Card>
+
+      <p className="pb-4 text-center text-xs text-faint">Pocketwise · local-first personal finance</p>
+
+      <AccountForm open={acc.open} account={acc.item} onClose={() => setAcc({ open: false })} />
+      <CategoryForm open={cat.open} category={cat.item} onClose={() => setCat({ open: false })} />
+    </div>
+  )
+}
