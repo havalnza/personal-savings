@@ -6,7 +6,7 @@ import { Button, Card, Empty, IconBadge, IconButton, Money, ProgressBar, cx } fr
 import { currentMonthKey, format, shortDate } from '../lib/dates'
 import { budgetStatuses, monthTotals, potBalances, setAsideTotal, totalBalance } from '../lib/ledger'
 import { nextPaydayInfo } from '../lib/ops'
-import { weekIndexOf, weeklyReport } from '../lib/weeks'
+import { currentWeek } from '../lib/weeks'
 import { WeekLines } from '../components/WeekLines'
 import { parseISO, todayISO } from '../lib/dates'
 import { useColor, useData, useIsDark } from '../store/hooks'
@@ -34,7 +34,7 @@ export default function Home() {
     const month = monthTotals(data, currentMonthKey())
     const recent = [...data.transactions].sort((a, b) => (b.date === a.date ? b.createdAt - a.createdAt : b.date.localeCompare(a.date))).slice(0, 5)
     const over = budgetStatuses(data).filter((b) => b.level === 'over')
-    const week = weeklyReport(data, currentMonthKey())[weekIndexOf(todayISO())]
+    const week = currentWeek(data, todayISO())
     return { balance, pots, canSpend: balance - saved, month, recent, payday: nextPaydayInfo(data), over, week }
   }, [data])
 
@@ -89,10 +89,29 @@ export default function Home() {
           </button>
         </div>
         <Money value={stats.balance} className="mt-1 block text-[clamp(30px,9vw,44px)] leading-tight font-bold tracking-tight" />
-        <div className="mt-4 rounded-2xl bg-white/12 px-4 py-3">
-          <div className="text-xs text-white/75">{t('You can spend')}</div>
-          <Money value={stats.canSpend} className="block text-xl font-semibold" />
-          <div className="text-xs text-white/65">{t('Your balance minus the money kept in bills and savings pots')}</div>
+        <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+          {stats.week.lines.length > 0 && (
+            <Link to="/weeks" className="block rounded-2xl bg-white/12 px-4 py-3 transition hover:bg-white/18">
+              <div className="text-xs text-white/75">
+                {t('Left this week')} · {t('Week {n}', { n: stats.week.index + 1 })}
+              </div>
+              <Money value={stats.week.total.left} className={cx('block text-xl font-semibold', stats.week.total.left < 0 && 'text-[#ffd1d1]')} />
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/20">
+                <div
+                  className="h-full rounded-full bg-white"
+                  style={{ width: `${Math.min(100, Math.max(0, stats.week.total.amount ? (stats.week.total.spent / stats.week.total.amount) * 100 : 0))}%` }}
+                />
+              </div>
+              <div className="mt-1 text-xs text-white/65">
+                {tr('Spent {a} of {b}', { a: <Money value={stats.week.total.spent} />, b: <Money value={stats.week.total.amount} /> })}
+              </div>
+            </Link>
+          )}
+          <div className="rounded-2xl bg-white/12 px-4 py-3">
+            <div className="text-xs text-white/75">{t('You can spend')}</div>
+            <Money value={stats.canSpend} className="block text-xl font-semibold" />
+            <div className="text-xs text-white/65">{t('Your balance minus the money kept in bills and savings pots')}</div>
+          </div>
         </div>
         {stats.payday && (
           <div className="mt-3 text-sm text-white/85">
@@ -128,7 +147,7 @@ export default function Home() {
             <div>
               <h2 className="font-semibold">{t('This week')}</h2>
               <p className="text-xs text-muted">
-                {t('Week {n}', { n: stats.week.index + 1 })} · {format(parseISO(stats.week.start), 'd')} – {format(parseISO(stats.week.end), 'd MMM')}
+                {t('Week {n}', { n: stats.week.index + 1 })} · {format(parseISO(stats.week.start), stats.week.start.slice(0, 7) === stats.week.end.slice(0, 7) ? 'd' : 'd MMM')} – {format(parseISO(stats.week.end), 'd MMM')}
               </p>
             </div>
             <Link to="/weeks" className="text-sm font-medium text-accent">{t('All 4 weeks')}</Link>

@@ -1,10 +1,20 @@
 /**
- * The weekly plan: each month is split into 4 weeks
- *   week 1 = days 1-7, week 2 = 8-14, week 3 = 15-21, week 4 = 22 to the end of the month.
+ * The weekly plan. Your "month" runs from one salary to the next, split into 4 weeks:
+ *   week 1 = salary day + 0..6, week 2 = +7..13, week 3 = +14..20, week 4 = +21 until the day before the next salary.
+ * The salary day is the day the main income was actually recorded (Payday), or its usual pay day.
+ * Without a main income with a pay day, the calendar month is used (1-7, 8-14, 15-21, 22-end).
  * Every week gets the same amount for each plan line (e.g. personal cash, car gas).
  * Spending counts towards a line when its category is in that line, whoever's card paid.
  */
+import { addDays, nextPayDate, parseISO, prevPayDate, toISO } from './dates'
 import type { AppData, Cents, ID, ISODate, Transaction, WeeklyBucket } from './types'
+
+export interface Period {
+  start: ISODate
+  end: ISODate
+  /** true when the period starts on a salary day; false for a calendar month */
+  salary: boolean
+}
 
 export interface Week {
   index: number // 0-3
@@ -13,17 +23,50 @@ export interface Week {
   days: number
 }
 
-export function monthWeeks(key: string): Week[] {
-  const [y, m] = key.split('-').map(Number)
-  const last = new Date(y, m, 0).getDate()
-  const d = (n: number) => `${key}-${String(n).padStart(2, '0')}`
-  const ranges: [number, number][] = [[1, 7], [8, 14], [15, 21], [22, last]]
-  return ranges.map(([a, b], index) => ({ index, start: d(a), end: d(b), days: b - a + 1 }))
+const shift = (d: ISODate, n: number) => toISO(addDays(parseISO(d), n))
+
+function mainSalary(data: AppData) {
+  const src =
+    data.incomeSources.find((s) => s.id === data.settings.primaryIncomeSourceId && s.payDay) ??
+    data.incomeSources.find((s) => s.payDay)
+  if (!src?.payDay) return null
+  const recorded = data.paydays
+    .filter((p) => p.incomeSourceId === src.id)
+    .map((p) => p.date)
+    .sort()
+  return { payDay: src.payDay, recorded }
 }
 
-export function weekIndexOf(date: ISODate): number {
-  const day = Number(date.slice(8, 10))
-  return Math.min(3, Math.floor((day - 1) / 7))
+/** The salary-to-salary period that contains `date`. */
+export function periodOf(data: AppData, date: ISODate): Period {
+  const sal = mainSalary(data)
+  if (!sal) {
+    const key = date.slice(0, 7)
+    const [y, m] = key.split('-').map(Number)
+    return { start: `${key}-01`, end: `${key}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`, salary: false }
+  }
+  // Usual pay day on or before the date, or the actual salary if it came in up to 6 days early
+  const scheduled = toISO(prevPayDate(sal.payDay, parseISO(date)))
+  const lastRecorded = [...sal.recorded].reverse().find((d) => d <= date)
+  const start = lastRecorded && lastRecorded >= shift(scheduled, -6) ? lastRecorded : scheduled
+  // Ends the day before the next salary (recorded, or expected on the usual pay day)
+  const nextRecorded = sal.recorded.find((d) => d > start)
+  const nextScheduled = toISO(nextPayDate(sal.payDay, parseISO(shift(start, 10))))
+  const next = nextRecorded && nextRecorded <= shift(nextScheduled, 6) ? nextRecorded : nextScheduled
+  return { start, end: shift(next, -1), salary: true }
+}
+
+export function shiftPeriod(data: AppData, p: Period, dir: 1 | -1): Period {
+  return periodOf(data, dir > 0 ? shift(p.end, 1) : shift(p.start, -1))
+}
+
+export function periodWeeks(p: Period): Week[] {
+  return [0, 1, 2, 3].map((index) => {
+    const start = shift(p.start, index * 7)
+    const end = index === 3 ? p.end : shift(p.start, index * 7 + 6)
+    const days = Math.round((parseISO(end).getTime() - parseISO(start).getTime()) / 86400000) + 1
+    return { index, start, end: end < start ? start : end, days: Math.max(1, days) }
+  })
 }
 
 export interface BucketWeek {
@@ -34,6 +77,8 @@ export interface BucketWeek {
 
 export interface WeekReport extends Week {
   lines: BucketWeek[]
+  /** All plan lines together for this week. */
+  total: { amount: Cents; spent: Cents; left: Cents }
   /** Spending in plan lines paid with someone else's card, by person. */
   byOthers: { holder: string; amount: Cents }[]
   transactions: Transaction[]
@@ -46,33 +91,46 @@ export function bucketOfCategory(buckets: WeeklyBucket[]): Map<ID, ID> {
   return m
 }
 
-export function weeklyReport(data: AppData, key: string): WeekReport[] {
+export function weeklyReport(data: AppData, period: Period): WeekReport[] {
   const buckets = data.settings.weekly?.buckets ?? []
   const byCat = bucketOfCategory(buckets)
   const holders = new Map(data.accounts.filter((a) => a.holder).map((a) => [a.id, a.holder!]))
-  const weeks = monthWeeks(key)
+  const weeks = periodWeeks(period)
   const spent = weeks.map(() => new Map<ID, Cents>())
   const others = weeks.map(() => new Map<string, Cents>())
   const txs: Transaction[][] = weeks.map(() => [])
 
   for (const t of data.transactions) {
-    if (t.type !== 'expense' || !t.date.startsWith(key) || !t.categoryId) continue
+    if (t.type !== 'expense' || t.date < period.start || t.date > period.end || !t.categoryId) continue
     const b = byCat.get(t.categoryId)
     if (!b) continue
-    const w = weekIndexOf(t.date)
+    const w = weeks.findIndex((x) => t.date >= x.start && t.date <= x.end)
+    if (w < 0) continue
     spent[w].set(b, (spent[w].get(b) ?? 0) + t.amount)
     txs[w].push(t)
     const h = holders.get(t.accountId)
     if (h) others[w].set(h, (others[w].get(h) ?? 0) + t.amount)
   }
 
-  return weeks.map((w, i) => ({
-    ...w,
-    lines: buckets.map((bucket) => {
+  return weeks.map((w, i) => {
+    const lines = buckets.map((bucket) => {
       const s = spent[i].get(bucket.id) ?? 0
       return { bucket, spent: s, left: bucket.amount - s }
-    }),
-    byOthers: [...others[i]].map(([holder, amount]) => ({ holder, amount })),
-    transactions: txs[i].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt)),
-  }))
+    })
+    const amount = lines.reduce((s, l) => s + l.bucket.amount, 0)
+    const sp = lines.reduce((s, l) => s + l.spent, 0)
+    return {
+      ...w,
+      lines,
+      total: { amount, spent: sp, left: amount - sp },
+      byOthers: [...others[i]].map(([holder, amount]) => ({ holder, amount })),
+      transactions: txs[i].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt)),
+    }
+  })
+}
+
+/** This week's report (the week that contains `date`). */
+export function currentWeek(data: AppData, date: ISODate): WeekReport {
+  const weeks = weeklyReport(data, periodOf(data, date))
+  return weeks.find((w) => date >= w.start && date <= w.end) ?? weeks[0]
 }

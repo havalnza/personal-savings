@@ -128,6 +128,9 @@ export const AR: Record<string, string> = {
   // Weekly plan
   'Your month in 4 weeks, with the same money for each week': 'شهرك مقسم إلى 4 أسابيع، ولكل أسبوع نفس المبلغ',
   'Edit plan': 'تعديل الخطة',
+  'From one salary to the next, in 4 weeks with the same money each week': 'من راتب إلى الراتب التالي، في 4 أسابيع بنفس المبلغ لكل أسبوع',
+  'Week total': 'مجموع الأسبوع',
+  'Left this week': 'المتبقي هذا الأسبوع',
   'Edit weekly plan': 'تعديل الخطة الأسبوعية',
   'Spent {a} of {b}': 'صرفت {a} من {b}',
   'No weekly plan yet': 'لا توجد خطة أسبوعية بعد',

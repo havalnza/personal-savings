@@ -3,25 +3,31 @@ import { useEffect, useMemo, useState } from 'react'
 import { TransactionRow } from '../components/TransactionRow'
 import { WeekLines } from '../components/WeekLines'
 import { Button, Card, Empty, Field, IconButton, Input, Money, PageHeader, Sheet, cx } from '../components/ui'
-import { currentMonthKey, format, monthKeyOffset, monthLabel, parseISO, todayISO } from '../lib/dates'
+import { format, monthLabel, parseISO, todayISO } from '../lib/dates'
 import { uid } from '../lib/id'
 import { centsToInput, parseMoney } from '../lib/money'
 import { PALETTE } from '../lib/palette'
 import type { Account, Category, Pot, WeeklyBucket } from '../lib/types'
-import { weeklyReport, type WeekReport } from '../lib/weeks'
+import { periodOf, shiftPeriod, weeklyReport, type Period, type WeekReport } from '../lib/weeks'
 import { useData } from '../store/hooks'
 import { actions } from '../store/store'
 import { t, tr } from '../lib/i18n'
 
 type Maps = { cats: Map<string, Category>; pots: Map<string, Pot>; accounts: Map<string, Account> }
 
-const range = (w: WeekReport) => `${format(parseISO(w.start), 'd')} – ${format(parseISO(w.end), 'd MMM')}`
+export const range = (w: { start: string; end: string }) =>
+  `${format(parseISO(w.start), w.start.slice(0, 7) === w.end.slice(0, 7) ? 'd' : 'd MMM')} – ${format(parseISO(w.end), 'd MMM')}`
 
 export default function Weeks() {
   const data = useData()
-  const [key, setKey] = useState(currentMonthKey())
+  const [anchor, setAnchor] = useState(todayISO())
   const [editing, setEditing] = useState(false)
-  const weeks = useMemo(() => weeklyReport(data, key), [data, key])
+  const period: Period = useMemo(() => periodOf(data, anchor), [data, anchor])
+  const weeks = useMemo(() => weeklyReport(data, period), [data, period])
+  const go = (dir: 1 | -1) => setAnchor(shiftPeriod(data, period, dir).start)
+  const periodLabel = period.salary
+    ? `${format(parseISO(period.start), 'd MMM')} – ${format(parseISO(period.end), 'd MMM yyyy')}`
+    : monthLabel(period.start.slice(0, 7), 'long')
   const buckets = data.settings.weekly?.buckets ?? []
   const today = todayISO()
   const maps = useMemo(
@@ -39,21 +45,21 @@ export default function Weeks() {
     <div className="mx-auto max-w-2xl">
       <PageHeader
         title="Weekly plan"
-        subtitle="Your month in 4 weeks, with the same money for each week"
+        subtitle={period.salary ? 'From one salary to the next, in 4 weeks with the same money each week' : 'Your month in 4 weeks, with the same money for each week'}
         actions={<Button size="sm" onClick={() => setEditing(true)}><Pencil size={15} /> {t('Edit plan')}</Button>}
       />
 
       <div className="mb-4 flex items-center justify-between">
-        <IconButton label="Previous month" onClick={() => setKey(monthKeyOffset(key, -1))}><ChevronLeft size={20} className="rtl:-scale-x-100" /></IconButton>
+        <IconButton label="Previous month" onClick={() => go(-1)}><ChevronLeft size={20} className="rtl:-scale-x-100" /></IconButton>
         <div className="text-center">
-          <div className="font-semibold">{monthLabel(key, 'long')}</div>
+          <div className="font-semibold">{periodLabel}</div>
           {buckets.length > 0 && (
             <div className="text-xs text-muted">
               {tr('Spent {a} of {b}', { a: <Money value={monthSpent} />, b: <Money value={monthPlan} /> })}
             </div>
           )}
         </div>
-        <IconButton label="Next month" onClick={() => setKey(monthKeyOffset(key, 1))}><ChevronRight size={20} className="rtl:-scale-x-100" /></IconButton>
+        <IconButton label="Next month" onClick={() => go(1)}><ChevronRight size={20} className="rtl:-scale-x-100" /></IconButton>
       </div>
 
       {buckets.length === 0 ? (
@@ -95,6 +101,18 @@ function WeekCard({ week, now, past, maps }: { week: WeekReport; now: boolean; p
           <span className="text-xs text-faint">{t('Coming up')}</span>
         )}
       </div>
+
+      {week.lines.length > 1 && (
+        <div className="mb-4 flex items-baseline justify-between gap-2 rounded-xl bg-elev px-3 py-2.5">
+          <span className="text-sm font-medium">{t('Week total')}</span>
+          <span className="text-end text-sm">
+            <span className={cx('font-semibold', week.total.left < 0 ? 'text-bad' : 'text-ink')}>
+              {tr(week.total.left < 0 ? '{a} over' : '{a} left', { a: <Money value={Math.abs(week.total.left)} /> })}
+            </span>
+            <span className="text-faint"> · {tr('of {a}', { a: <Money value={week.total.amount} /> })}</span>
+          </span>
+        </div>
+      )}
 
       <WeekLines lines={week.lines} />
 
