@@ -209,7 +209,7 @@ export default function Transactions() {
               <Select value={category} onChange={(e) => setCategory(e.target.value)}>
                 <option value="">All categories</option>
                 {data.categories.map((c) => (
-                  <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>
+                  <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </Select>
             </Field>
@@ -217,7 +217,7 @@ export default function Transactions() {
               <Select value={pot} onChange={(e) => setPot(e.target.value)}>
                 <option value="">All pots</option>
                 {data.pots.map((p) => (
-                  <option key={p.id} value={p.id}>{p.emoji} {p.name}</option>
+                  <option key={p.id} value={p.id}>{p.name}</option>
                 ))}
               </Select>
             </Field>
@@ -250,7 +250,7 @@ export default function Transactions() {
 
       {groups.length === 0 ? (
         <Card>
-          <Empty icon="🔍" title="No transactions found" action={activeFilters || q ? <Button onClick={() => { clearFilters(); setQ('') }}>Reset search</Button> : <Button variant="primary" onClick={() => openTx()}>Add transaction</Button>}>
+          <Empty title="No transactions found" action={activeFilters || q ? <Button onClick={() => { clearFilters(); setQ('') }}>Reset search</Button> : <Button variant="primary" onClick={() => openTx()}>Add transaction</Button>}>
             {activeFilters || q ? 'Try a different search or loosen the filters.' : 'Transactions you add or import will appear here.'}
           </Empty>
         </Card>

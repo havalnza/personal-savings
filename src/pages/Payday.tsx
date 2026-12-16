@@ -1,8 +1,8 @@
-import { AlertTriangle, ArrowLeft, Check, ChevronRight, History, Plus, RotateCcw, Settings2, Sparkles, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronRight, History, Plus, RotateCcw, Settings2, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Donut, type DonutItem } from '../components/AllocationDonut'
-import { Button, Card, EmojiBadge, Field, Input, Money, PageHeader, Select, Toggle, cx } from '../components/ui'
+import { Button, Card, IconBadge, Field, Input, Money, PageHeader, Select, Toggle, cx } from '../components/ui'
 import { todayISO } from '../lib/dates'
 import { computeDistribution, mergeByPot } from '../lib/distribution'
 import { uid } from '../lib/id'
@@ -43,6 +43,7 @@ export default function Payday() {
   const [overrides, setOverrides] = useState<Record<string, string>>({})
   const [extras, setExtras] = useState<{ key: string; potId: ID; amount: string }[]>([])
   const [savedId, setSavedId] = useState('')
+  const [more, setMore] = useState(false)
 
   useEffect(() => {
     setAmountText(centsToInput(source?.expectedAmount))
@@ -90,7 +91,7 @@ export default function Payday() {
   const donutItems: DonutItem[] = [
     ...mergeByPot(lines.map((l) => ({ potId: l.potId, amount: l.computed }))).map((m) => {
       const p = potsById.get(m.potId)
-      return { key: m.potId, name: p?.name ?? 'Pot', emoji: p?.emoji, color: color(p?.color ?? '#888'), value: m.amount }
+      return { key: m.potId, name: p?.name ?? 'Pot', icon: p?.icon, color: color(p?.color ?? '#888'), value: m.amount }
     }),
     ...(unallocated > 0 ? [{ key: 'unallocated', name: 'Unallocated (available)', color: dark ? OTHER_COLOR.dark : OTHER_COLOR.light, value: unallocated }] : []),
   ]
@@ -127,7 +128,7 @@ export default function Payday() {
         <div className="anim-pop mx-auto flex size-20 items-center justify-center rounded-full bg-good-soft text-good">
           <Check size={40} strokeWidth={2.5} />
         </div>
-        <h1 className="mt-5 text-2xl font-bold tracking-tight">Payday done! 🎉</h1>
+        <h1 className="mt-5 text-2xl font-bold tracking-tight">Payday saved</h1>
         <p className="mt-1 text-muted">
           <Money value={amount} always className="font-semibold text-ink" /> from {source?.name} was split across {lines.filter((l) => l.computed > 0).length} pots.
         </p>
@@ -136,7 +137,7 @@ export default function Payday() {
             const p = potsById.get(m.potId)!
             return (
               <div key={m.potId} className="anim-pop flex items-center gap-3 px-3 py-2" style={{ animationDelay: `${i * 60}ms` }}>
-                <EmojiBadge emoji={p.emoji} color={color(p.color)} size={32} />
+                <IconBadge icon={p.icon} color={color(p.color)} size={32} />
                 <span className="flex-1 truncate text-sm font-medium">{p.name}</span>
                 <Money value={m.amount} sign always className="text-sm font-semibold text-good" />
               </div>
@@ -154,8 +155,8 @@ export default function Payday() {
   return (
     <div>
       <PageHeader
-        title={step === 'input' ? 'Payday' : 'Preview the split'}
-        subtitle={step === 'input' ? 'Record income and split it into your pots.' : undefined}
+        title={step === 'input' ? 'Payday' : 'Your split'}
+        subtitle={step === 'input' ? 'Enter the money you received and it will be split into your pots.' : 'Check the amounts, change any of them, then save.'}
         actions={
           step === 'input' ? (
             <Link to="/paydays">
@@ -168,34 +169,22 @@ export default function Payday() {
       />
 
       {step === 'input' && (
-        <div className="mx-auto max-w-2xl space-y-5">
-          <div>
-            <div className="mb-2 text-[13px] font-medium text-muted">Income source</div>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {sources.map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => setSourceId(s.id)}
-                  className={cx('flex cursor-pointer items-center gap-3 rounded-2xl border p-3 text-left transition', s.id === sourceId ? 'border-accent bg-accent-soft' : 'border-line bg-card hover:bg-elev')}
-                >
-                  <span className="text-2xl">{s.emoji}</span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold">{s.name}</span>
-                    <span className="block text-xs text-muted">{s.rules.length ? `${s.rules.length} rule${s.rules.length > 1 ? 's' : ''}` : 'No rules'}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
+        <div className="mx-auto max-w-lg space-y-5">
           <Card className="p-5">
-            <div className="text-center text-sm font-medium text-muted">Amount received</div>
-            <div className="mt-1 flex items-baseline justify-center gap-1">
-              <span className="text-3xl font-semibold text-good">{currencySymbol(data.settings.currency, data.settings.locale)}</span>
+            {sources.length > 1 && (
+              <Field label="From">
+                <Select value={sourceId} onChange={(e) => setSourceId(e.target.value)}>
+                  {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </Select>
+              </Field>
+            )}
+            <div className="mt-5 text-center text-sm font-medium text-muted">How much did you receive?</div>
+            <div className="mt-1 flex items-baseline justify-center gap-2">
+              <span className="text-2xl font-semibold text-good">{currencySymbol(data.settings.currency, data.settings.locale)}</span>
               <input
                 inputMode="decimal"
                 aria-label="Amount received"
-                style={{ width: `${Math.max(4, amountText.length) + 0.6}ch` }}
+                style={{ width: `${Math.max(3, amountText.length) + 0.6}ch` }}
                 className="num max-w-full bg-transparent text-center text-5xl font-bold tracking-tight text-good outline-none placeholder:text-line"
                 placeholder="0"
                 value={amountText}
@@ -204,74 +193,38 @@ export default function Payday() {
               />
             </div>
             {source?.expectedAmount ? (
-              <p className="mt-1 text-center text-xs text-faint">
-                Usually <Money value={source.expectedAmount} always /> {source.payDay ? `on day ${source.payDay}` : ''}
-              </p>
+              <p className="mt-1 text-center text-xs text-faint">Usually <Money value={source.expectedAmount} always /></p>
             ) : null}
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <Field label="Date">
-                <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-              </Field>
-              <Field label="Note">
-                <Input value={note} placeholder="Optional" onChange={(e) => setNote(e.target.value)} />
-              </Field>
-            </div>
-            <div className="mt-4 rounded-xl bg-elev px-3 py-2">
-              <Toggle
-                checked={reset}
-                onChange={setReset}
-                label="Start a fresh month for Bills & Spending pots"
-                description={
-                  reset && resets.length ? (
-                    <>
-                      Leftover <Money value={resetTotal} always /> from {resets.length} pot{resets.length > 1 ? 's' : ''} goes back to available first
-                    </>
-                  ) : (
-                    'Sweeps leftovers back to available before refilling'
-                  )
-                }
-              />
-            </div>
-          </Card>
 
-          {source && (
-            <Card className="p-4">
-              <div className="flex items-center justify-between">
-                <div className="text-sm font-semibold">Distribution rules</div>
-                <Link to={`/income?edit=${source.id}`} className="flex items-center gap-1 text-sm font-medium text-accent">
-                  <Settings2 size={15} /> Edit rules
+            <button type="button" onClick={() => setMore((v) => !v)} className="mt-5 flex w-full cursor-pointer items-center justify-between rounded-xl bg-elev px-4 py-3 text-sm font-medium" aria-expanded={more}>
+              More options
+              <ChevronDown size={18} className={cx('transition', more && 'rotate-180')} />
+            </button>
+            {more && (
+              <div className="mt-4 space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Date">
+                    <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                  </Field>
+                  <Field label="Note">
+                    <Input value={note} placeholder="Optional" onChange={(e) => setNote(e.target.value)} />
+                  </Field>
+                </div>
+                <Toggle
+                  checked={reset}
+                  onChange={setReset}
+                  label="Start a new month"
+                  description="Leftover money in bills and spending pots goes back to your balance before the pots are refilled"
+                />
+                <Link to={`/income?edit=${source?.id}`} className="flex items-center gap-1.5 text-sm font-medium text-accent">
+                  <Settings2 size={15} /> Change how this income is split
                 </Link>
               </div>
-              {source.rules.length ? (
-                <ol className="mt-2 space-y-1 text-sm">
-                  {[...source.rules.filter((r) => r.kind !== 'remainder'), ...source.rules.filter((r) => r.kind === 'remainder')].map((r, i) => {
-                    const p = potsById.get(r.potId)
-                    return (
-                      <li key={r.id} className="flex items-center gap-2 text-muted">
-                        <span className="num w-4 text-xs text-faint">{i + 1}</span>
-                        <span>{p?.emoji}</span>
-                        <span className="flex-1 truncate text-ink">{p?.name}</span>
-                        <span className="num">{r.kind === 'fixed' ? fmt(r.value) : r.kind === 'percent' ? `${r.value / 100}%` : 'Remainder'}</span>
-                      </li>
-                    )
-                  })}
-                </ol>
-              ) : (
-                <p className="mt-1 text-sm text-muted">No rules — the full amount stays available. You can still split it manually on the next step.</p>
-              )}
-              {dist.overBy > 0 && amount > 0 && (
-                <p className="mt-3 flex items-start gap-2 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">
-                  <AlertTriangle size={16} className="mt-0.5 shrink-0" />
-                  <span>
-                    Your rules ask for <Money value={dist.requested} always /> — <Money value={dist.overBy} always /> more than this payment.
-                  </span>
-                </p>
-              )}
-            </Card>
-          )}
+            )}
+          </Card>
 
           <Button variant="primary" size="lg" className="w-full" disabled={amount <= 0} onClick={() => setStep('preview')}>
-            Preview split <ChevronRight size={18} />
+            See the split <ChevronRight size={18} />
           </Button>
         </div>
       )}
@@ -297,13 +250,13 @@ export default function Payday() {
               ))}
             </div>
             <div className="mt-4 space-y-1.5 text-sm">
-              <div className="flex justify-between"><span className="text-muted">Into pots</span><Money value={total} always className="font-semibold" /></div>
+              <div className="flex justify-between"><span className="text-muted">Goes into pots</span><Money value={total} always className="font-semibold" /></div>
               <div className="flex justify-between">
-                <span className="text-muted">Stays available</span>
+                <span className="text-muted">Stays in your balance</span>
                 <Money value={unallocated} always className={cx('font-semibold', overAllocated && 'text-bad')} />
               </div>
               {reset && resetTotal !== 0 && (
-                <div className="flex justify-between text-faint"><span>Leftovers swept to available</span><Money value={resetTotal} always /></div>
+                <div className="flex justify-between text-faint"><span>Leftovers returned from last month</span><Money value={resetTotal} always /></div>
               )}
             </div>
           </Card>
@@ -313,9 +266,9 @@ export default function Payday() {
               <div className="flex items-start gap-2.5 rounded-xl border border-warn/30 bg-warn-soft p-3 text-sm text-warn">
                 <AlertTriangle size={18} className="mt-0.5 shrink-0" />
                 <div>
-                  <div className="font-semibold">Rules add up to more than this payment</div>
+                  <div className="font-semibold">Your split needs more than you received</div>
                   <div>
-                    They ask for <Money value={dist.requested} always />, which is <Money value={dist.overBy} always /> over. Lower-priority pots were reduced — adjust below if you like.
+                    It needs <Money value={dist.requested} always />, which is <Money value={dist.overBy} always /> more. The last pots in the list got less. You can change the amounts below.
                   </div>
                 </div>
               </div>
@@ -334,7 +287,7 @@ export default function Payday() {
                 return (
                   <div key={l.key} className="anim-pop flex items-center gap-3 rounded-xl px-2 py-2.5" style={{ animationDelay: `${i * 45}ms` }}>
                     <span className="num w-4 text-center text-xs text-faint">{i + 1}</span>
-                    <EmojiBadge emoji={p?.emoji ?? '❔'} color={color(p?.color ?? '#888')} size={36} />
+                    <IconBadge icon={p?.icon} color={color(p?.color ?? '#888')} size={36} />
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium">{p?.name ?? 'Deleted pot'}</div>
                       <div className="flex items-center gap-1.5 text-xs text-faint">
@@ -381,7 +334,7 @@ export default function Payday() {
                 >
                   <option value="">+ Add another pot to this split…</option>
                   {data.pots.filter((p) => !p.archived).map((p) => (
-                    <option key={p.id} value={p.id}>{p.emoji} {p.name}</option>
+                    <option key={p.id} value={p.id}>{p.name}</option>
                   ))}
                 </Select>
                 {adjusted && (
@@ -395,14 +348,14 @@ export default function Payday() {
             {reset && resets.length > 0 && (
               <details className="rounded-xl border border-line bg-card px-4 py-3 text-sm">
                 <summary className="cursor-pointer font-medium">
-                  Fresh month: sweeping <Money value={resetTotal} always /> of leftovers first
+                  <Money value={resetTotal} always /> left over from last month goes back to your balance first
                 </summary>
                 <ul className="mt-2 space-y-1 text-muted">
                   {resets.map((r) => {
                     const p = potsById.get(r.potId)
                     return (
                       <li key={r.potId} className="flex justify-between">
-                        <span>{p?.emoji} {p?.name}</span>
+                        <span>{p?.name}</span>
                         <Money value={r.amount} always />
                       </li>
                     )
@@ -414,7 +367,7 @@ export default function Payday() {
             <div className="flex gap-2">
               <Button size="lg" onClick={() => setStep('input')}><ArrowLeft size={16} /> Back</Button>
               <Button size="lg" variant="primary" className="flex-1" disabled={overAllocated || amount <= 0} onClick={confirm}>
-                <Sparkles size={17} /> Confirm & distribute
+                <Check size={17} /> Save payday
               </Button>
             </div>
             {!source.rules.length && extras.length === 0 && (

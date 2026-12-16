@@ -89,7 +89,7 @@ export function ImportCsv({ open, onClose }: { open: boolean; onClose: () => voi
       ) : (
         <div className="space-y-5">
           <div className="flex items-center justify-between text-sm">
-            <span className="truncate font-medium">📄 {fileName}</span>
+            <span className="truncate font-medium">{fileName}</span>
             <Button size="sm" variant="ghost" onClick={reset}>
               Choose another
             </Button>
@@ -128,7 +128,7 @@ export function ImportCsv({ open, onClose }: { open: boolean; onClose: () => voi
             <Field label="Into account">
               <Select value={m.accountId} onChange={(e) => set({ accountId: e.target.value })}>
                 {data.accounts.map((a) => (
-                  <option key={a.id} value={a.id}>{a.emoji} {a.name}</option>
+                  <option key={a.id} value={a.id}>{a.name}</option>
                 ))}
               </Select>
             </Field>
@@ -136,7 +136,7 @@ export function ImportCsv({ open, onClose }: { open: boolean; onClose: () => voi
               <Select value={m.expensePotId} onChange={(e) => set({ expensePotId: e.target.value })}>
                 <option value="">No pot</option>
                 {data.pots.map((p) => (
-                  <option key={p.id} value={p.id}>{p.emoji} {p.name}</option>
+                  <option key={p.id} value={p.id}>{p.name}</option>
                 ))}
               </Select>
             </Field>
@@ -154,7 +154,7 @@ export function ImportCsv({ open, onClose }: { open: boolean; onClose: () => voi
                     <tr key={i} className={cx('border-b border-line last:border-0', (!r.valid || r.duplicate) && 'opacity-45')}>
                       <td className="px-3 py-2 whitespace-nowrap text-muted">{r.date ?? '—'}</td>
                       <td className="max-w-[160px] truncate px-3 py-2">{r.description || '—'}</td>
-                      <td className="hidden px-3 py-2 text-muted sm:table-cell">{r.categoryId ? `${cats.get(r.categoryId)?.emoji} ${cats.get(r.categoryId)?.name}` : ''}</td>
+                      <td className="hidden px-3 py-2 text-muted sm:table-cell">{r.categoryId ? cats.get(r.categoryId)?.name : ''}</td>
                       <td className="px-3 py-2 text-right whitespace-nowrap">
                         {r.amount != null ? <Money value={r.amount} always className={r.amount > 0 ? 'text-good' : ''} /> : '—'}
                         {r.duplicate && <span className="ml-1 text-xs">(dup)</span>}

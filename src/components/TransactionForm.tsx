@@ -1,4 +1,4 @@
-import { Camera, Trash2, X } from 'lucide-react'
+import { Camera, ChevronDown, MoreHorizontal, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { todayISO } from '../lib/dates'
 import { uid } from '../lib/id'
@@ -6,18 +6,18 @@ import { compressImage } from '../lib/image'
 import { centsToInput, currencySymbol, parseMoney } from '../lib/money'
 import { potBalances } from '../lib/ledger'
 import type { Frequency, PaymentMethod, Recurring, Transaction, TxType } from '../lib/types'
-import { useData, useMoney } from '../store/hooks'
+import { useColor, useData, useMoney } from '../store/hooks'
 import { actions } from '../store/store'
 import { toast } from '../store/toast'
 import { useUI } from '../store/ui'
-import { Button, Field, Input, Segmented, Select, Sheet, Textarea, cx } from './ui'
+import { Button, Field, IconBadge, Input, Segmented, Select, Sheet, Textarea, Toggle, cx } from './ui'
 
-export const PAYMENT_METHODS: { value: PaymentMethod; label: string; emoji: string }[] = [
-  { value: 'card', label: 'Card', emoji: '💳' },
-  { value: 'cash', label: 'Cash', emoji: '💵' },
-  { value: 'bank', label: 'Bank', emoji: '🏦' },
-  { value: 'mobile', label: 'Mobile', emoji: '📱' },
-  { value: 'other', label: 'Other', emoji: '🔹' },
+export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
+  { value: 'card', label: 'Card' },
+  { value: 'cash', label: 'Cash' },
+  { value: 'bank', label: 'Bank transfer' },
+  { value: 'mobile', label: 'Mobile' },
+  { value: 'other', label: 'Other' },
 ]
 
 interface FormState {
@@ -39,10 +39,12 @@ export function TransactionForm() {
   const { txForm, closeTxForm } = useUI()
   const data = useData()
   const fmt = useMoney()
+  const color = useColor()
   const editing = txForm.tx
   const [f, setF] = useState<FormState | null>(null)
   const [error, setError] = useState('')
   const [showAllCats, setShowAllCats] = useState(false)
+  const [more, setMore] = useState(false)
 
   useEffect(() => {
     if (!txForm.open) return
@@ -80,6 +82,7 @@ export function TransactionForm() {
     )
     setError('')
     setShowAllCats(false)
+    setMore(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [txForm.open, txForm.tx])
 
@@ -98,7 +101,7 @@ export function TransactionForm() {
   const set = (patch: Partial<FormState>) => setF((s) => (s ? { ...s, ...patch } : s))
   const sym = currencySymbol(data.settings.currency, data.settings.locale)
   const cats = data.categories.filter((c) => c.kind === (f.type === 'income' ? 'income' : 'expense'))
-  const visibleCats = showAllCats ? cats : cats.slice(0, 11)
+  const visibleCats = showAllCats ? cats : cats.slice(0, 7)
   const selectedHidden = !showAllCats && f.categoryId && !visibleCats.some((c) => c.id === f.categoryId)
 
   const onMerchant = (v: string) => {
@@ -184,11 +187,22 @@ export function TransactionForm() {
 
   const typeColor = f.type === 'income' ? 'text-good' : f.type === 'transfer' ? 'text-accent' : 'text-ink'
 
+  const yesterday = (() => {
+    const d = new Date()
+    d.setDate(d.getDate() - 1)
+    const p = (n: number) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  })()
+  const today = todayISO()
+  const dateChoice = f.date === today ? 'today' : f.date === yesterday ? 'yesterday' : 'other'
+  const chip = (active: boolean) =>
+    cx('cursor-pointer rounded-full border px-3.5 py-1.5 text-sm transition', active ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line text-muted hover:bg-elev')
+
   return (
     <Sheet
       open={txForm.open}
       onClose={closeTxForm}
-      title={editing ? 'Edit transaction' : 'New transaction'}
+      title={editing ? 'Edit' : f.type === 'income' ? 'Add income' : f.type === 'transfer' ? 'Move between accounts' : 'Add expense'}
       footer={
         <div className="flex gap-2">
           {editing && (
@@ -197,17 +211,18 @@ export function TransactionForm() {
             </Button>
           )}
           <Button variant="primary" size="lg" className="flex-1" onClick={save}>
-            {editing ? 'Save changes' : `Add ${f.type}`}
+            Save
           </Button>
         </div>
       }
     >
       <div className="space-y-5">
-        {editing?.paydayId ? (
+        {editing?.paydayId && (
           <p className="rounded-xl bg-accent-soft px-3 py-2 text-xs text-accent-ink">
-            This income was recorded by a payday and distributed to pots. Deleting it also removes that distribution.
+            This income came from a payday and was split into pots. Deleting it also removes that split.
           </p>
-        ) : (
+        )}
+        {!editing?.paydayId && f.type !== 'transfer' && (
           <Segmented
             className="w-full"
             value={f.type}
@@ -215,54 +230,62 @@ export function TransactionForm() {
             options={[
               { value: 'expense', label: 'Expense' },
               { value: 'income', label: 'Income' },
-              { value: 'transfer', label: 'Transfer' },
             ]}
           />
         )}
 
-        <div className="flex items-baseline justify-center gap-1 py-2">
-          <span className={cx('text-3xl font-semibold', typeColor)}>{sym}</span>
-          <input
-            autoFocus={!editing}
-            inputMode="decimal"
-            placeholder="0"
-            aria-label="Amount"
-            value={f.amount}
-            onChange={(e) => {
-              set({ amount: e.target.value.replace(/[^\d.,]/g, '') })
-              setError('')
-            }}
-            onKeyDown={(e) => e.key === 'Enter' && save()}
-            style={{ width: `${Math.max(4, f.amount.length) + 0.6}ch` }}
-            className={cx('num max-w-full bg-transparent text-center text-5xl font-bold tracking-tight outline-none placeholder:text-line', typeColor)}
-          />
+        <div className="py-1 text-center">
+          <div className="flex items-baseline justify-center gap-2">
+            <span className={cx('text-2xl font-semibold', typeColor)}>{sym}</span>
+            <input
+              autoFocus={!editing}
+              inputMode="decimal"
+              placeholder="0"
+              aria-label="Amount"
+              value={f.amount}
+              onChange={(e) => {
+                set({ amount: e.target.value.replace(/[^\d.,]/g, '') })
+                setError('')
+              }}
+              onKeyDown={(e) => e.key === 'Enter' && save()}
+              style={{ width: `${Math.max(1, f.amount.length) + 0.3}ch` }}
+              className={cx('num max-w-full bg-transparent text-center text-5xl font-bold tracking-tight outline-none placeholder:text-line', typeColor)}
+            />
+          </div>
+          {error && <p className="mt-1 text-sm font-medium text-bad">{error}</p>}
         </div>
-        {error && <p className="-mt-3 text-center text-sm font-medium text-bad">{error}</p>}
 
         {f.type !== 'transfer' && (
           <div>
             <div className="mb-2 text-[13px] font-medium text-muted">Category</div>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-              {visibleCats.map((c) => (
+            <div className="grid grid-cols-4 gap-2">
+              {visibleCats.map((c) => {
+                const active = f.categoryId === c.id
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      onCategory(c.id)
+                      setError('')
+                    }}
+                    className={cx(
+                      'flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border px-1 py-2.5 text-center text-xs font-medium transition',
+                      active ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line hover:bg-elev',
+                    )}
+                  >
+                    <IconBadge icon={c.icon} color={color(c.color)} size={30} />
+                    <span className="line-clamp-2 leading-tight break-words">{c.name}</span>
+                  </button>
+                )
+              })}
+              {cats.length > 7 && (
                 <button
-                  key={c.id}
                   type="button"
-                  onClick={() => {
-                    onCategory(c.id)
-                    setError('')
-                  }}
-                  className={cx(
-                    'flex cursor-pointer flex-col items-center gap-1 rounded-xl border px-1 py-2.5 text-center text-xs font-medium transition',
-                    f.categoryId === c.id ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line hover:bg-elev',
-                  )}
+                  onClick={() => setShowAllCats((v) => !v)}
+                  className={cx('flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line py-2.5 text-xs font-medium text-muted hover:bg-elev', selectedHidden && 'border-accent text-accent-ink')}
                 >
-                  <span className="text-xl">{c.emoji}</span>
-                  <span className="line-clamp-1">{c.name}</span>
-                </button>
-              ))}
-              {cats.length > 11 && (
-                <button type="button" onClick={() => setShowAllCats((v) => !v)} className={cx('flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line py-2.5 text-xs font-medium text-muted hover:bg-elev', selectedHidden && 'border-accent text-accent-ink')}>
-                  <span className="text-xl">{showAllCats ? '–' : '⋯'}</span>
+                  <MoreHorizontal size={22} />
                   {showAllCats ? 'Less' : selectedHidden ? data.categories.find((c) => c.id === f.categoryId)?.name : 'More'}
                 </button>
               )}
@@ -270,109 +293,115 @@ export function TransactionForm() {
           </div>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          {f.type === 'transfer' ? (
-            <>
-              <Field label="From account">
-                <Select value={f.accountId} onChange={(e) => set({ accountId: e.target.value })}>
-                  {data.accounts.map((a) => (
-                    <option key={a.id} value={a.id}>{a.emoji} {a.name}</option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="To account">
-                <Select value={f.toAccountId} onChange={(e) => set({ toAccountId: e.target.value })}>
-                  {data.accounts.map((a) => (
-                    <option key={a.id} value={a.id}>{a.emoji} {a.name}</option>
-                  ))}
-                </Select>
-              </Field>
-            </>
-          ) : (
-            <>
-              <Field label={f.type === 'expense' ? 'Paid from pot' : 'Add to pot (optional)'}>
-                <Select value={f.potId} onChange={(e) => set({ potId: e.target.value })}>
-                  <option value="">{f.type === 'expense' ? 'No pot (unallocated money)' : 'None — keep as available'}</option>
-                  {data.pots.filter((p) => !p.archived).map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.emoji} {p.name} · {fmt(balances.get(p.id) ?? 0)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Account">
-                <Select value={f.accountId} onChange={(e) => set({ accountId: e.target.value })}>
-                  {data.accounts.map((a) => (
-                    <option key={a.id} value={a.id}>{a.emoji} {a.name}</option>
-                  ))}
-                </Select>
-              </Field>
-            </>
-          )}
-          <Field label={f.type === 'income' ? 'From (payer)' : f.type === 'transfer' ? 'Description' : 'Merchant / place'}>
-            <Input list="merchant-list" value={f.merchant} placeholder={f.type === 'expense' ? 'e.g. Trader Joe’s' : ''} onChange={(e) => onMerchant(e.target.value)} />
-            <datalist id="merchant-list">
-              {[...merchants.keys()].slice(0, 200).map((m) => (
-                <option key={m} value={m} />
-              ))}
-            </datalist>
-          </Field>
-          <Field label="Date">
-            <Input type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} />
-          </Field>
-        </div>
-
-        <div>
-          <div className="mb-2 text-[13px] font-medium text-muted">Payment method</div>
-          <div className="flex flex-wrap gap-2">
-            {PAYMENT_METHODS.map((m) => (
-              <button
-                key={m.value}
-                type="button"
-                onClick={() => set({ paymentMethod: m.value })}
-                className={cx('cursor-pointer rounded-full border px-3 py-1.5 text-sm transition', f.paymentMethod === m.value ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line text-muted hover:bg-elev')}
-              >
-                {m.emoji} {m.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <Field label="Note">
-          <Textarea rows={2} value={f.note} placeholder="Optional" onChange={(e) => set({ note: e.target.value })} />
-        </Field>
-
-        <div className="flex flex-wrap items-start gap-4">
-          <div>
-            <div className="mb-2 text-[13px] font-medium text-muted">Receipt</div>
-            {f.receipt ? (
-              <div className="relative">
-                <a href={f.receipt} target="_blank" rel="noreferrer">
-                  <img src={f.receipt} alt="Receipt" className="h-24 w-20 rounded-xl border border-line object-cover" />
-                </a>
-                <button type="button" aria-label="Remove receipt" onClick={() => set({ receipt: undefined })} className="absolute -top-2 -right-2 flex size-6 cursor-pointer items-center justify-center rounded-full bg-ink text-card">
-                  <X size={14} />
-                </button>
-              </div>
-            ) : (
-              <label className="flex h-24 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line text-xs text-muted hover:bg-elev">
-                <Camera size={20} />
-                Add
-                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => onReceipt(e.target.files?.[0])} />
-              </label>
-            )}
-          </div>
-          {!editing && f.type !== 'transfer' && (
-            <Field label="Repeat" className="min-w-40 flex-1">
-              <Select value={f.repeat} onChange={(e) => set({ repeat: e.target.value as FormState['repeat'] })}>
-                <option value="none">Doesn’t repeat</option>
-                <option value="weekly">Every week</option>
-                <option value="monthly">Every month</option>
-                <option value="yearly">Every year</option>
+        {f.type === 'transfer' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="From account">
+              <Select value={f.accountId} onChange={(e) => set({ accountId: e.target.value })}>
+                {data.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
               </Select>
             </Field>
-          )}
+            <Field label="To account">
+              <Select value={f.toAccountId} onChange={(e) => set({ toAccountId: e.target.value })}>
+                {data.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </Select>
+            </Field>
+          </div>
+        )}
+
+        <Field label="Description (optional)">
+          <Input list="merchant-list" value={f.merchant} placeholder={f.type === 'expense' ? 'e.g. Supermarket' : f.type === 'income' ? 'e.g. Salary' : ''} onChange={(e) => onMerchant(e.target.value)} />
+          <datalist id="merchant-list">
+            {[...merchants.keys()].slice(0, 200).map((m) => <option key={m} value={m} />)}
+          </datalist>
+        </Field>
+
+        <div>
+          <div className="mb-2 text-[13px] font-medium text-muted">Date</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className={chip(dateChoice === 'today')} onClick={() => set({ date: today })}>Today</button>
+            <button type="button" className={chip(dateChoice === 'yesterday')} onClick={() => set({ date: yesterday })}>Yesterday</button>
+            <Input type="date" aria-label="Pick a date" value={f.date} onChange={(e) => set({ date: e.target.value })} className={cx('h-9 w-auto rounded-full text-sm', dateChoice === 'other' && 'border-accent')} />
+          </div>
         </div>
+
+        <button type="button" onClick={() => setMore((v) => !v)} className="flex w-full cursor-pointer items-center justify-between rounded-xl bg-elev px-4 py-3 text-sm font-medium" aria-expanded={more}>
+          More options
+          <ChevronDown size={18} className={cx('transition', more && 'rotate-180')} />
+        </button>
+
+        {more && (
+          <div className="space-y-5">
+            {f.type !== 'transfer' && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label={f.type === 'expense' ? 'Take it from pot' : 'Put it in pot'}>
+                  <Select value={f.potId} onChange={(e) => set({ potId: e.target.value })}>
+                    <option value="">No pot</option>
+                    {data.pots.filter((p) => !p.archived).map((p) => (
+                      <option key={p.id} value={p.id}>{p.name} ({fmt(balances.get(p.id) ?? 0)})</option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Account">
+                  <Select value={f.accountId} onChange={(e) => set({ accountId: e.target.value })}>
+                    {data.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                  </Select>
+                </Field>
+              </div>
+            )}
+            <div>
+              <div className="mb-2 text-[13px] font-medium text-muted">Paid by</div>
+              <div className="flex flex-wrap gap-2">
+                {PAYMENT_METHODS.map((m) => (
+                  <button key={m.value} type="button" onClick={() => set({ paymentMethod: m.value })} className={chip(f.paymentMethod === m.value)}>
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Field label="Note">
+              <Textarea rows={2} value={f.note} placeholder="Optional" onChange={(e) => set({ note: e.target.value })} />
+            </Field>
+            <div className="flex flex-wrap items-start gap-4">
+              <div>
+                <div className="mb-2 text-[13px] font-medium text-muted">Receipt photo</div>
+                {f.receipt ? (
+                  <div className="relative">
+                    <a href={f.receipt} target="_blank" rel="noreferrer">
+                      <img src={f.receipt} alt="Receipt" className="h-24 w-20 rounded-xl border border-line object-cover" />
+                    </a>
+                    <button type="button" aria-label="Remove receipt" onClick={() => set({ receipt: undefined })} className="absolute -top-2 -right-2 flex size-6 cursor-pointer items-center justify-center rounded-full bg-ink text-card">
+                      <X size={14} />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="flex h-24 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line text-xs text-muted hover:bg-elev">
+                    <Camera size={20} />
+                    Add
+                    <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => onReceipt(e.target.files?.[0])} />
+                  </label>
+                )}
+              </div>
+              {!editing && f.type !== 'transfer' && (
+                <Field label="Repeat" className="min-w-40 flex-1">
+                  <Select value={f.repeat} onChange={(e) => set({ repeat: e.target.value as FormState['repeat'] })}>
+                    <option value="none">Does not repeat</option>
+                    <option value="weekly">Every week</option>
+                    <option value="monthly">Every month</option>
+                    <option value="yearly">Every year</option>
+                  </Select>
+                </Field>
+              )}
+            </div>
+            {!editing && data.accounts.length > 1 && (
+              <Toggle
+                checked={f.type === 'transfer'}
+                onChange={(v) => set({ type: v ? 'transfer' : 'expense', categoryId: '' })}
+                label="Move money between my accounts"
+                description="Not spending or income, e.g. bank to cash"
+              />
+            )}
+          </div>
+        )}
       </div>
     </Sheet>
   )

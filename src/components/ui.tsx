@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
+import { ICONS, ICON_KEYS, iconFor } from '../lib/icons'
 import { useMoney, useSettings } from '../store/hooks'
 import type { Cents } from '../lib/types'
 
@@ -248,14 +249,15 @@ export function Toggle({ checked, onChange, label, description }: { checked: boo
   )
 }
 
-export function EmojiBadge({ emoji, color, size = 40, className }: { emoji: string; color?: string; size?: number; className?: string }) {
+export function IconBadge({ icon, color, size = 40, className }: { icon?: string; color?: string; size?: number; className?: string }) {
+  const Icon = iconFor(icon)
   return (
     <span
       className={cx('inline-flex shrink-0 items-center justify-center rounded-xl', className)}
-      style={{ width: size, height: size, fontSize: size * 0.48, background: color ? `color-mix(in srgb, ${color} 16%, transparent)` : 'var(--elev)' }}
+      style={{ width: size, height: size, color: color ?? 'var(--muted)', background: color ? `color-mix(in srgb, ${color} 14%, transparent)` : 'var(--elev)' }}
       aria-hidden
     >
-      {emoji}
+      <Icon size={Math.round(size * 0.48)} strokeWidth={1.9} />
     </span>
   )
 }
@@ -263,7 +265,7 @@ export function EmojiBadge({ emoji, color, size = 40, className }: { emoji: stri
 export function Empty({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
-      {icon && <div className="mb-3 text-3xl">{icon}</div>}
+      {icon && <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-elev text-muted">{icon}</div>}
       <div className="font-semibold">{title}</div>
       {children && <div className="mt-1 max-w-sm text-sm text-muted">{children}</div>}
       {action && <div className="mt-4">{action}</div>}
@@ -288,29 +290,27 @@ export function PageHeader({ title, subtitle, actions }: { title: ReactNode; sub
   )
 }
 
-export const EMOJIS = [
-  '🏠', '⚡', '🛒', '🛟', '📈', '✈️', '🗾', '💻', '🎉', '🚗', '🎁', '💍', '👶', '🎓', '🏥', '🐶',
-  '🏖️', '🏔️', '📱', '🎮', '🎸', '📚', '🏋️', '💊', '🍜', '☕', '🛍️', '🎬', '🔁', '🧾', '💡', '🧰',
-  '🚲', '🏍️', '🪴', '🛋️', '👗', '💇', '🎨', '💼', '💰', '🏦', '💵', '🪙', '📦', '🌱', '❤️', '⭐',
-]
-
-export function EmojiPicker({ value, onChange }: { value: string; onChange: (e: string) => void }) {
+export function IconPicker({ value, onChange, color }: { value: string; onChange: (key: string) => void; color?: string }) {
   return (
-    <div>
-      <div className="grid grid-cols-8 gap-1.5 sm:grid-cols-12">
-        {EMOJIS.map((e) => (
+    <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-9">
+      {ICON_KEYS.map((k) => {
+        const Icon = ICONS[k].icon
+        const active = value === k
+        return (
           <button
             type="button"
-            key={e}
-            onClick={() => onChange(e)}
-            className={cx('flex aspect-square cursor-pointer items-center justify-center rounded-lg text-xl transition hover:bg-elev', value === e && 'bg-accent-soft ring-2 ring-accent')}
-            aria-label={`Choose ${e}`}
+            key={k}
+            onClick={() => onChange(k)}
+            title={ICONS[k].label}
+            aria-label={ICONS[k].label}
+            aria-pressed={active}
+            className={cx('flex aspect-square cursor-pointer items-center justify-center rounded-lg transition hover:bg-elev', active ? 'bg-accent-soft ring-2 ring-accent' : 'text-muted')}
+            style={active && color ? { color } : undefined}
           >
-            {e}
+            <Icon size={20} strokeWidth={1.9} />
           </button>
-        ))}
-      </div>
-      <Input className="mt-2 h-9 text-sm" placeholder="…or type any emoji" value={EMOJIS.includes(value) ? '' : value} maxLength={4} onChange={(e) => e.target.value && onChange(e.target.value)} />
+        )
+      })}
     </div>
   )
 }

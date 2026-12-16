@@ -16,6 +16,7 @@ import type {
   Transaction,
 } from '../lib/types'
 import { SCHEMA_VERSION } from '../lib/types'
+import { iconFromLegacy } from '../lib/icons'
 import { storage } from './storage'
 import { toast } from './toast'
 
@@ -55,9 +56,35 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush())
 }
 
+type Legacy = { icon?: string; emoji?: string }
+function withIcon<T extends Legacy>(x: T, fallback: string): T {
+  const { emoji, ...rest } = x
+  return { ...rest, icon: iconFromLegacy(x.icon ?? emoji, fallback) } as T
+}
+
+const RENAMED: Record<string, string> = {
+  'Rent & Housing': 'Rent',
+  'Food & Dining': 'Eating out',
+  'Bills & Utilities': 'Bills',
+}
+
 function migrate(d: AppData): AppData {
-  // Future schema migrations go here, keyed on d.schemaVersion
-  return { ...emptyData(), ...d, schemaVersion: SCHEMA_VERSION, settings: { ...emptyData().settings, ...d.settings } }
+  const base = emptyData(d.settings?.currency, d.settings?.locale)
+  // v1 stored emojis; v2 stores simple icon keys
+  return {
+    ...base,
+    ...d,
+    schemaVersion: SCHEMA_VERSION,
+    settings: { ...base.settings, ...d.settings },
+    categories: (d.categories ?? base.categories).map((c) => {
+      const x = withIcon(c, 'other')
+      const name = RENAMED[x.name]
+      return name ? { ...x, name } : x
+    }),
+    pots: (d.pots ?? base.pots).map((p) => withIcon(p, 'piggy')),
+    accounts: (d.accounts ?? base.accounts).map((a) => withIcon(a, 'bank')),
+    incomeSources: (d.incomeSources ?? base.incomeSources).map((s) => withIcon(s, 'work')),
+  }
 }
 
 /** Run automations that depend on the calendar: recurring transactions and auto paydays. */
@@ -146,7 +173,7 @@ export const actions = {
   savePot(pot: Pot) {
     const isNew = !useStore.getState().data.pots.some((p) => p.id === pot.id)
     commit((d) => ({ ...d, pots: upsert(d.pots, pot) }), isNew ? undefined : 'Pot updated')
-    if (isNew) toast(`${pot.emoji} ${pot.name} created`)
+    if (isNew) toast(`${pot.icon} ${pot.name} created`)
   },
   deletePot(id: ID) {
     commit(

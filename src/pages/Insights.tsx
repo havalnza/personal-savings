@@ -2,8 +2,8 @@ import { ChevronLeft, ChevronRight, TrendingDown, TrendingUp } from 'lucide-reac
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Area, AreaChart } from 'recharts'
-import { Donut, type DonutItem } from '../components/AllocationDonut'
-import { Card, EmojiBadge, Empty, IconButton, Money, PageHeader, ProgressBar, SectionTitle, Segmented, cx } from '../components/ui'
+import { type DonutItem } from '../components/AllocationDonut'
+import { Button, Card, IconBadge, Empty, IconButton, Money, PageHeader, ProgressBar, SectionTitle, Segmented, cx } from '../components/ui'
 import { currentMonthKey, monthKeyOffset, monthLabel } from '../lib/dates'
 import { monthTotals, monthlySeries, spendingByCategory, topMerchants } from '../lib/ledger'
 import { OTHER_COLOR, PALETTE, isPaletteColor } from '../lib/palette'
@@ -33,6 +33,7 @@ export default function Insights() {
   const { hideBalance } = useSettings()
   const [month, setMonth] = useState(currentMonthKey())
   const [range, setRange] = useState<'6' | '12'>('6')
+  const [showMore, setShowMore] = useState(false)
   const isCurrent = month === currentMonthKey()
   const cats = useMemo(() => new Map(data.categories.map((c) => [c.id, c])), [data.categories])
   const series1 = dark ? PALETTE[0].dark : PALETTE[0].light
@@ -51,10 +52,10 @@ export default function Insights() {
       const c = cats.get(id)
       if (c && shown.length < 7 && isPaletteColor(c.color) && !used.has(c.color)) {
         used.add(c.color)
-        shown.push({ key: id, name: c.name, emoji: c.emoji, color: color(c.color), value: v })
+        shown.push({ key: id, name: c.name, icon: c.icon, color: color(c.color), value: v })
       } else other += v
     }
-    if (other > 0) shown.push({ key: 'other', name: 'Other', emoji: '📦', color: otherColor, value: other })
+    if (other > 0) shown.push({ key: 'other', name: 'Other', icon: 'other', color: otherColor, value: other })
 
     // Month-over-month: for the current month compare against the same point last month
     const prevKey = monthKeyOffset(month, -1)
@@ -70,7 +71,7 @@ export default function Insights() {
       // Ignore tiny categories/changes, relative to this month's spending so it works in any currency
       .filter((c) => Math.max(c.cur, c.prev) >= totals.expense * 0.02 && Math.abs(c.diff) >= totals.expense * 0.01)
       .sort((x, y) => Math.abs(y.diff) - Math.abs(x.diff))
-      .slice(0, 5)
+      .slice(0, 3)
     return { totals, byCat, donut: shown, changes, prevTotals }
   }, [data, month, cats, color, otherColor, isCurrent])
 
@@ -89,14 +90,13 @@ export default function Insights() {
   const merchantMax = merchants[0]?.total ?? 1
 
   const saved = view.totals.income - view.totals.expense
-  const rate = view.totals.income > 0 ? saved / view.totals.income : null
   const totalChange = view.prevTotals.expense > 0 ? (view.totals.expense - view.prevTotals.expense) / view.prevTotals.expense : null
   const axis = { tick: { fontSize: 11, fill: 'var(--faint)' }, axisLine: false, tickLine: false }
   const money = (v: number) => (hideBalance ? '' : fmt(v * 100, { compact: true, noCents: true }))
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Insights" subtitle="Where your money goes" />
+      <PageHeader title="Reports" />
 
       <div className="flex items-center justify-between">
         <IconButton label="Previous month" onClick={() => setMonth((m) => monthKeyOffset(m, -1))}><ChevronLeft size={20} /></IconButton>
@@ -107,53 +107,54 @@ export default function Insights() {
         <IconButton label="Next month" onClick={() => setMonth((m) => monthKeyOffset(m, 1))} disabled={isCurrent} className="disabled:opacity-30"><ChevronRight size={20} /></IconButton>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <Card className="p-4">
           <div className="text-xs text-muted">Spent</div>
-          <Money value={view.totals.expense} className="text-xl font-bold" />
+          <Money value={view.totals.expense} noCents className="block text-[clamp(15px,4.4vw,20px)] font-bold whitespace-nowrap" />
           {totalChange != null && (
             <div className={cx('mt-0.5 flex items-center gap-1 text-xs', totalChange > 0 ? 'text-bad' : 'text-good')}>
               {totalChange > 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
-              {Math.abs(Math.round(totalChange * 100))}% vs {isCurrent ? 'same point last month' : monthLabel(monthKeyOffset(month, -1))}
+              {Math.abs(Math.round(totalChange * 100))}% vs last month
             </div>
           )}
         </Card>
         <Card className="p-4">
           <div className="text-xs text-muted">Income</div>
-          <Money value={view.totals.income} className="text-xl font-bold" />
+          <Money value={view.totals.income} noCents className="block text-[clamp(15px,4.4vw,20px)] font-bold whitespace-nowrap" />
         </Card>
         <Card className="p-4">
           <div className="text-xs text-muted">Saved</div>
-          <Money value={saved} className={cx('text-xl font-bold', saved < 0 && 'text-bad')} />
-        </Card>
-        <Card className="p-4">
-          <div className="text-xs text-muted">Savings rate</div>
-          <div className={cx('num text-xl font-bold', rate != null && rate < 0 && 'text-bad')}>{rate == null ? '—' : `${Math.round(rate * 100)}%`}</div>
-          {rate == null && <div className="text-xs text-faint">No income yet{isCurrent ? ' this month' : ''}</div>}
+          <Money value={saved} noCents className={cx('block text-[clamp(15px,4.4vw,20px)] font-bold whitespace-nowrap', saved < 0 && 'text-bad')} />
         </Card>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card className="p-5">
-          <SectionTitle>Spending by category</SectionTitle>
+          <SectionTitle>Where your money went</SectionTitle>
           {view.byCat.length === 0 ? (
-            <Empty icon="📊" title="No spending this month" />
+            <Empty title="No spending this month" />
           ) : (
-            <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start lg:flex-col lg:items-center 2xl:flex-row 2xl:items-start">
-              <Donut items={view.donut} size={190} center={<Money value={view.totals.expense} compact noCents className="text-lg font-bold" />} sub="spent" />
-              <ul className="w-full min-w-0 flex-1 space-y-2">
-                {view.donut.map((d) => (
-                  <li key={d.key}>
-                    <Link to={d.key === 'other' ? '/transactions' : `/transactions?category=${d.key}`} className="flex items-center gap-2 rounded-lg px-1 py-0.5 text-sm hover:bg-elev">
-                      <span className="size-2.5 shrink-0 rounded-full" style={{ background: d.color }} />
-                      <span className="min-w-0 flex-1 truncate">{d.emoji} {d.name}</span>
-                      <span className="num text-xs text-faint">{Math.round((d.value / view.totals.expense) * 100)}%</span>
-                      <Money value={d.value} className="shrink-0 text-right font-medium whitespace-nowrap" />
+            <ul className="space-y-3.5">
+              {view.byCat.slice(0, 8).map(([id, v]) => {
+                const c = cats.get(id)
+                const col = c && isPaletteColor(c.color) ? color(c.color) : otherColor
+                return (
+                  <li key={id}>
+                    <Link to={`/transactions?category=${id}`} className="block rounded-lg hover:bg-elev">
+                      <div className="flex items-center gap-2.5 text-sm">
+                        <IconBadge icon={c?.icon} color={col} size={28} />
+                        <span className="min-w-0 flex-1 truncate font-medium">{c?.name ?? 'Other'}</span>
+                        <span className="num text-xs text-faint">{Math.round((v / view.totals.expense) * 100)}%</span>
+                        <Money value={v} noCents className="shrink-0 font-semibold whitespace-nowrap" />
+                      </div>
+                      <div className="mt-1.5 ml-[38px] h-2 overflow-hidden rounded-full bg-elev">
+                        <div className="anim-grow h-full rounded-full" style={{ width: `${(v / view.byCat[0][1]) * 100}%`, background: col }} />
+                      </div>
                     </Link>
                   </li>
-                ))}
-              </ul>
-            </div>
+                )
+              })}
+            </ul>
           )}
         </Card>
 
@@ -168,7 +169,7 @@ export default function Insights() {
                 const up = c.diff > 0
                 return (
                   <li key={c.id} className="flex items-start gap-3">
-                    <EmojiBadge emoji={cat?.emoji ?? '📦'} color={cat ? color(cat.color) : undefined} size={36} />
+                    <IconBadge icon={cat?.icon} color={cat ? color(cat.color) : undefined} size={36} />
                     <div className="min-w-0 flex-1 text-sm">
                       <div>
                         {c.pct == null ? (
@@ -195,7 +196,7 @@ export default function Insights() {
 
       <Card className="p-5">
         <SectionTitle action={<Segmented size="sm" value={range} onChange={setRange} options={[{ value: '6', label: '6 months' }, { value: '12', label: '12 months' }]} />}>
-          Income vs spending
+          Money in and out
         </SectionTitle>
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
@@ -213,9 +214,13 @@ export default function Insights() {
         <p className="mt-2 text-xs text-faint">{monthLabel(currentMonthKey(), 'long')} is month to date, so it will look low until payday.</p>
       </Card>
 
+      {!showMore ? (
+        <Button className="w-full" onClick={() => setShowMore(true)}>Show more reports</Button>
+      ) : (
+      <>
       <div className="grid gap-5 lg:grid-cols-2">
         <Card className="p-5">
-          <SectionTitle>Net worth</SectionTitle>
+          <SectionTitle>Total money over time</SectionTitle>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={trend} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
@@ -235,7 +240,7 @@ export default function Insights() {
           </div>
         </Card>
         <Card className="p-5">
-          <SectionTitle>Savings rate</SectionTitle>
+          <SectionTitle>How much you saved (% of income)</SectionTitle>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={trend} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
@@ -266,7 +271,7 @@ export default function Insights() {
               return (
                 <li key={m.name} className="flex items-center gap-3">
                   <span className="num w-5 text-center text-sm font-semibold text-faint">{i + 1}</span>
-                  <EmojiBadge emoji={cat?.emoji ?? '🏪'} color={cat ? color(cat.color) : undefined} size={36} />
+                  <IconBadge icon={cat?.icon} color={cat ? color(cat.color) : undefined} size={36} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2 text-sm">
                       <span className="truncate font-medium">{m.name}</span>
@@ -281,6 +286,8 @@ export default function Insights() {
           </ul>
         )}
       </Card>
+      </>
+      )}
     </div>
   )
 }

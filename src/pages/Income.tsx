@@ -1,8 +1,9 @@
+import { iconFromLegacy } from '../lib/icons'
 import { ask } from '../components/Confirm'
 import { AlertTriangle, ArrowDown, ArrowUp, Banknote, Pencil, Plus, Star, Trash2, Zap } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Button, Card, EmojiPicker, Field, IconButton, Input, Money, PageHeader, Select, Sheet, Toggle, cx } from '../components/ui'
+import { Button, Card, IconPicker, Field, IconButton, Input, Money, PageHeader, Select, Sheet, Toggle, cx } from '../components/ui'
 import { computeDistribution } from '../lib/distribution'
 import { uid } from '../lib/id'
 import { centsToInput, parseMoney } from '../lib/money'
@@ -22,7 +23,7 @@ function SourceEditor({ source, open, onClose }: { source?: IncomeSource; open: 
   const fmt = useMoney()
   const color = useColor()
   const [name, setName] = useState('')
-  const [emoji, setEmoji] = useState('💼')
+  const [icon, setIcon] = useState('work')
   const [categoryId, setCategoryId] = useState('cat_salary')
   const [accountId, setAccountId] = useState('')
   const [expected, setExpected] = useState('')
@@ -37,7 +38,7 @@ function SourceEditor({ source, open, onClose }: { source?: IncomeSource; open: 
   useEffect(() => {
     if (!open) return
     setName(source?.name ?? '')
-    setEmoji(source?.emoji ?? '💼')
+    setIcon(iconFromLegacy(source?.icon, 'work'))
     setCategoryId(source?.categoryId ?? 'cat_salary')
     setAccountId(source?.accountId ?? data.accounts[0]?.id ?? '')
     setExpected(centsToInput(source?.expectedAmount))
@@ -85,7 +86,7 @@ function SourceEditor({ source, open, onClose }: { source?: IncomeSource; open: 
     actions.saveIncomeSource({
       id,
       name: name.trim(),
-      emoji,
+      icon,
       categoryId,
       accountId,
       expectedAmount: expectedC || undefined,
@@ -105,21 +106,21 @@ function SourceEditor({ source, open, onClose }: { source?: IncomeSource; open: 
     <Sheet open={open} onClose={onClose} wide title={source ? 'Edit income source' : 'New income source'} footer={<Button variant="primary" size="lg" className="w-full" onClick={save}>Save income source</Button>}>
       <div className="space-y-5">
         <div className="flex items-end gap-3">
-          <button className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-elev text-2xl" onClick={() => setShowEmoji((v) => !v)} aria-label="Choose icon">{emoji}</button>
+          <button className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-elev text-2xl" onClick={() => setShowEmoji((v) => !v)} aria-label="Choose icon"></button>
           <Field label="Name" className="flex-1"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Salary" /></Field>
         </div>
-        {showEmoji && <EmojiPicker value={emoji} onChange={(e) => { setEmoji(e); setShowEmoji(false) }} />}
+        {showEmoji && <IconPicker value={icon} onChange={(e) => { setIcon(e); setShowEmoji(false) }} />}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Usual amount"><Input inputMode="decimal" value={expected} onChange={(e) => setExpected(e.target.value)} placeholder="0" /></Field>
           <Field label="Pay day (day of month)" hint="Leave empty if irregular"><Input inputMode="numeric" value={payDay} onChange={(e) => setPayDay(e.target.value.replace(/\D/g, ''))} placeholder="e.g. 28" /></Field>
           <Field label="Category">
             <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-              {data.categories.filter((c) => c.kind === 'income').map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>)}
+              {data.categories.filter((c) => c.kind === 'income').map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
           </Field>
           <Field label="Paid into">
             <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-              {data.accounts.map((a) => <option key={a.id} value={a.id}>{a.emoji} {a.name}</option>)}
+              {data.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </Select>
           </Field>
         </div>
@@ -146,7 +147,7 @@ function SourceEditor({ source, open, onClose }: { source?: IncomeSource; open: 
                     </div>
                     <Select className="h-10 min-w-0 flex-1 text-sm" value={r.potId} onChange={(e) => setRules((rs) => rs.map((x) => (x.id === r.id ? { ...x, potId: e.target.value } : x)))} aria-label="Pot">
                       <option value="">Choose pot…</option>
-                      {pots.map((p) => <option key={p.id} value={p.id}>{p.emoji} {p.name}</option>)}
+                      {pots.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                     </Select>
                     <IconButton label="Remove rule" className="hover:text-bad" onClick={() => setRules((rs) => rs.filter((x) => x.id !== r.id))}><Trash2 size={15} /></IconButton>
                   </div>
@@ -227,7 +228,7 @@ export default function Income() {
           return (
             <Card key={s.id} className="flex flex-col p-5">
               <div className="flex items-start gap-3">
-                <span className="text-3xl">{s.emoji}</span>
+                <span className="text-3xl"></span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="truncate font-semibold">{s.name}</h3>
@@ -250,7 +251,7 @@ export default function Income() {
                       return (
                         <li key={r.id} className="flex items-center gap-2 text-sm">
                           <span className="num w-4 text-xs text-faint">{i + 1}</span>
-                          <span>{p?.emoji}</span>
+                          <span></span>
                           <span className="flex-1 truncate">{p?.name ?? 'Deleted pot'}</span>
                           <span className="num rounded-md bg-elev px-1.5 py-0.5 text-xs font-medium text-muted">
                             {r.kind === 'fixed' ? fmt(r.value) : r.kind === 'percent' ? `${r.value / 100}%` : 'Remainder'}
@@ -260,7 +261,7 @@ export default function Income() {
                     })}
                   </ol>
                 ) : (
-                  <p className="text-sm text-muted">No rules — the money stays available to spend.</p>
+                  <p className="text-sm text-muted">No split rules. All of this income stays in your balance.</p>
                 )}
               </div>
               <div className="mt-4 flex gap-2">

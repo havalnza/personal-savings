@@ -74,13 +74,13 @@ export function RecurringForm({ open, onClose, item }: { open: boolean; onClose:
           <Field label="Amount"><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" /></Field>
           <Field label="Category">
             <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-              {data.categories.filter((c) => c.kind === type).map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>)}
+              {data.categories.filter((c) => c.kind === type).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
           </Field>
           <Field label={type === 'expense' ? 'Paid from pot' : 'Add to pot'}>
             <Select value={potId} onChange={(e) => setPotId(e.target.value)}>
               <option value="">No pot</option>
-              {data.pots.map((p) => <option key={p.id} value={p.id}>{p.emoji} {p.name}</option>)}
+              {data.pots.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </Select>
           </Field>
           <Field label="Repeats">
@@ -95,7 +95,7 @@ export function RecurringForm({ open, onClose, item }: { open: boolean; onClose:
           </Field>
           <Field label="Account">
             <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-              {data.accounts.map((a) => <option key={a.id} value={a.id}>{a.emoji} {a.name}</option>)}
+              {data.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </Select>
           </Field>
         </div>

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { Cents, Pot } from '../lib/types'
 import { useColor } from '../store/hooks'
-import { EmojiBadge, Money, ProgressBar, cx } from './ui'
+import { IconBadge, Money, ProgressBar, cx } from './ui'
 
 export const POT_TYPE_LABEL: Record<Pot['type'], string> = {
   bills: 'Bills',
@@ -21,7 +21,7 @@ export function PotCard({ pot, balance, compact }: { pot: Pot; balance: Cents; c
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <EmojiBadge emoji={pot.emoji} color={color} size={38} />
+        <IconBadge icon={pot.icon} color={color} size={38} />
         <span className="whitespace-nowrap rounded-full bg-elev px-2 py-0.5 text-[10px] font-semibold tracking-wide text-muted uppercase">{POT_TYPE_LABEL[pot.type]}</span>
       </div>
       <div className="mt-3 truncate text-sm font-medium text-muted">{pot.name}</div>

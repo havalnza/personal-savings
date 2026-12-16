@@ -1,3 +1,4 @@
+import { iconFromLegacy } from '../lib/icons'
 import { ArrowDown } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { todayISO } from '../lib/dates'
@@ -7,12 +8,12 @@ import { PALETTE } from '../lib/palette'
 import type { Cents, ID, Pot, PotType } from '../lib/types'
 import { useData, useMoney } from '../store/hooks'
 import { actions } from '../store/store'
-import { Button, ColorPicker, EmojiPicker, Field, Input, Segmented, Select, Sheet } from './ui'
+import { Button, ColorPicker, IconPicker, Field, Input, Segmented, Select, Sheet } from './ui'
 
 export function PotForm({ open, onClose, pot }: { open: boolean; onClose: () => void; pot?: Pot }) {
   const data = useData()
   const [name, setName] = useState('')
-  const [emoji, setEmoji] = useState('🪙')
+  const [icon, setIcon] = useState('piggy')
   const [color, setColor] = useState(PALETTE[0].light)
   const [type, setType] = useState<PotType>('savings')
   const [goal, setGoal] = useState('')
@@ -22,7 +23,7 @@ export function PotForm({ open, onClose, pot }: { open: boolean; onClose: () => 
   useEffect(() => {
     if (!open) return
     setName(pot?.name ?? '')
-    setEmoji(pot?.emoji ?? '🪙')
+    setIcon(iconFromLegacy(pot?.icon, 'piggy'))
     setColor(pot?.color ?? PALETTE[data.pots.length % PALETTE.length].light)
     setType(pot?.type ?? 'savings')
     setGoal(centsToInput(pot?.goal))
@@ -37,7 +38,7 @@ export function PotForm({ open, onClose, pot }: { open: boolean; onClose: () => 
     actions.savePot({
       id: pot?.id ?? uid('pot'),
       name: name.trim(),
-      emoji,
+      icon,
       color,
       type,
       goal: g ?? undefined,
@@ -53,7 +54,7 @@ export function PotForm({ open, onClose, pot }: { open: boolean; onClose: () => 
     <Sheet open={open} onClose={onClose} title={pot ? 'Edit pot' : 'New pot'} footer={<Button variant="primary" size="lg" className="w-full" onClick={save}>{pot ? 'Save pot' : 'Create pot'}</Button>}>
       <div className="space-y-5">
         <div className="flex items-center gap-3">
-          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl text-3xl" style={{ background: `color-mix(in srgb, ${color} 18%, transparent)` }}>{emoji}</span>
+          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl text-3xl" style={{ background: `color-mix(in srgb, ${color} 18%, transparent)` }}></span>
           <Field label="Name" className="flex-1">
             <Input value={name} onChange={(e) => { setName(e.target.value); setError('') }} placeholder="e.g. Holiday fund" autoFocus={!pot} />
           </Field>
@@ -65,15 +66,15 @@ export function PotForm({ open, onClose, pot }: { open: boolean; onClose: () => 
             value={type}
             onChange={setType}
             options={[
-              { value: 'bills', label: '🧾 Bills' },
-              { value: 'savings', label: '🎯 Savings' },
-              { value: 'spending', label: '💳 Spending' },
+              { value: 'bills', label: 'Bills' },
+              { value: 'savings', label: 'Savings' },
+              { value: 'spending', label: 'Spending' },
             ]}
           />
           <p className="mt-2 text-xs text-faint">
-            {type === 'bills' && 'Refilled every payday; leftovers go back to available when a new month starts.'}
-            {type === 'savings' && 'Accumulates over time. Set a goal and a date to see how much to save each month.'}
-            {type === 'spending' && 'A monthly budget you spend from (groceries, fun money). Counts as available to spend.'}
+            {type === 'bills' && 'For regular bills. It is refilled every payday, and anything left over goes back to your balance.'}
+            {type === 'savings' && 'Money you save over time. Add a goal and a date to see how much to save each month.'}
+            {type === 'spending' && 'Money to spend this month, like groceries or fun money.'}
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -92,7 +93,7 @@ export function PotForm({ open, onClose, pot }: { open: boolean; onClose: () => 
         </div>
         <div>
           <div className="mb-2 text-[13px] font-medium text-muted">Icon</div>
-          <EmojiPicker value={emoji} onChange={setEmoji} />
+          <IconPicker value={icon} onChange={setIcon} />
         </div>
         {error && <p className="text-sm font-medium text-bad">{error}</p>}
       </div>
@@ -120,13 +121,13 @@ export function MoveMoney({ open, onClose, from: initialFrom, to: initialTo, bal
     setError('')
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const label = (id: string) => (id === 'available' ? 'Available (unallocated)' : pots.find((p) => p.id === id)?.name)
+  const label = (id: string) => (id === 'available' ? 'Not in a pot' : pots.find((p) => p.id === id)?.name)
   const options = (
     <>
-      <option value="available">💵 Available (unallocated money)</option>
+      <option value="available">Not in a pot</option>
       {pots.map((p) => (
         <option key={p.id} value={p.id}>
-          {p.emoji} {p.name} · {fmt(balances.get(p.id) ?? 0)}
+          {p.name} · {fmt(balances.get(p.id) ?? 0)}
         </option>
       ))}
     </>

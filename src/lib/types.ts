@@ -21,7 +21,7 @@ export type AccountType = 'checking' | 'savings' | 'cash' | 'credit'
 export interface Account extends BaseRecord {
   name: string
   type: AccountType
-  emoji: string
+  icon: string
   openingBalance: Cents
 }
 
@@ -36,7 +36,7 @@ export type PotType = 'bills' | 'savings' | 'spending'
 
 export interface Pot extends BaseRecord {
   name: string
-  emoji: string
+  icon: string
   color: string
   type: PotType
   goal?: Cents
@@ -67,7 +67,7 @@ export interface Transaction extends BaseRecord {
 
 export interface Category extends BaseRecord {
   name: string
-  emoji: string
+  icon: string
   color: string
   kind: 'expense' | 'income'
   monthlyLimit?: Cents // budget; undefined = no budget
@@ -86,7 +86,7 @@ export interface AllocationRule {
 
 export interface IncomeSource extends BaseRecord {
   name: string
-  emoji: string
+  icon: string
   categoryId: ID
   accountId: ID
   expectedAmount?: Cents
@@ -170,4 +170,4 @@ export interface AppData {
   recurring: Recurring[]
 }
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2

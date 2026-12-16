@@ -23,19 +23,23 @@ const NAV = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/transactions', label: 'Transactions', short: 'Activity', icon: ArrowLeftRight },
   { to: '/pots', label: 'Pots', icon: PiggyBank },
+  { to: '/insights', label: 'Reports', icon: BarChart3 },
+]
+/** Less-used screens: under "More" on phones, a smaller group in the desktop sidebar. */
+const MORE = [
   { to: '/payday', label: 'Payday', icon: Banknote },
-  { to: '/insights', label: 'Insights', icon: BarChart3 },
   { to: '/budgets', label: 'Budgets & bills', icon: Gauge },
-  { to: '/income', label: 'Income & rules', icon: Workflow },
+  { to: '/income', label: 'Income & split rules', icon: Workflow },
   { to: '/settings', label: 'Settings', icon: SettingsIcon },
 ]
-const MOBILE = [NAV[0], NAV[1], NAV[2], NAV[4]]
+const MOBILE = NAV
 
 export function Layout() {
   const openTxForm = useUI((s) => s.openTxForm)
   const loc = useLocation()
   useEffect(() => {
     window.scrollTo(0, 0)
+    useUI.getState().closeTxForm()
   }, [loc.pathname])
   const moreActive = ['/payday', '/paydays', '/budgets', '/income', '/settings', '/more'].some((p) => loc.pathname.startsWith(p))
 
@@ -48,22 +52,26 @@ export function Layout() {
           <span className="text-lg font-bold tracking-tight">Pocketwise</span>
         </div>
         <nav className="flex flex-1 flex-col gap-1">
-          {NAV.map((n) => (
-            <NavLink
-              key={n.to}
-              to={n.to}
-              end={n.end}
-              className={({ isActive }) =>
-                cx(
-                  'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
-                  isActive ? 'bg-accent-soft text-accent-ink' : 'text-muted hover:bg-elev hover:text-ink',
-                )
-              }
-            >
-              <n.icon size={18} />
-              {n.label}
-            </NavLink>
-          ))}
+          {[...NAV, null, ...MORE].map((n) =>
+            n === null ? (
+              <div key="sep" className="mt-5 mb-1 px-3 text-xs font-medium text-faint">More</div>
+            ) : (
+              <NavLink
+                key={n.to}
+                to={n.to}
+                end={n.to === '/'}
+                className={({ isActive }) =>
+                  cx(
+                    'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
+                    isActive ? 'bg-accent-soft text-accent-ink' : 'text-muted hover:bg-elev hover:text-ink',
+                  )
+                }
+              >
+                <n.icon size={18} />
+                {n.label}
+              </NavLink>
+            ),
+          )}
         </nav>
         <button
           onClick={() => openTxForm()}
@@ -95,13 +103,13 @@ export function Layout() {
             <NavLink
               key={n.to}
               to={n.to}
-              end={n.end}
+              end={n.to === '/'}
               className={({ isActive }) =>
                 cx('flex flex-col items-center gap-0.5 pt-2.5 pb-2 text-[11px] font-medium', isActive ? 'text-accent' : 'text-faint')
               }
             >
               <n.icon size={22} />
-              {n.short ?? n.label}
+              {'short' in n ? n.short : n.label}
             </NavLink>
           ))}
           <NavLink to="/more" className={cx('flex flex-col items-center gap-0.5 pt-2.5 pb-2 text-[11px] font-medium', moreActive ? 'text-accent' : 'text-faint')}>
@@ -118,4 +126,4 @@ export function Layout() {
   )
 }
 
-export { NAV }
+export { MORE, NAV }

@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, Pause, Pencil, Play, Plus, Trash2, XCircle } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { RecurringForm } from '../components/RecurringForm'
-import { Button, Card, EmojiBadge, Empty, IconButton, Input, Money, PageHeader, ProgressBar, SectionTitle, StatusPill, cx } from '../components/ui'
+import { Button, Card, IconBadge, Empty, IconButton, Input, Money, PageHeader, ProgressBar, SectionTitle, StatusPill, cx } from '../components/ui'
 import { addDays, addMonths, advance, daysBetween, format, nextPayDate, parseISO, toISO, todayISO } from '../lib/dates'
 import { computeDistribution } from '../lib/distribution'
 import { budgetStatuses, potBalances } from '../lib/ledger'
@@ -113,13 +113,13 @@ export default function Budgets() {
       <section>
         <SectionTitle>Category budgets</SectionTitle>
         <Card className="divide-y divide-line">
-          {statuses.length === 0 && <Empty icon="🎯" title="No budgets yet">Set a monthly limit on a category below.</Empty>}
+          {statuses.length === 0 && <Empty title="No budgets yet">Set a monthly limit on a category below.</Empty>}
           {statuses.map((s) => {
             const barColor = s.level === 'over' ? 'var(--bad)' : s.level === 'warn' ? 'var(--warn)' : color(s.category.color)
             return (
               <div key={s.category.id} className="p-4">
                 <div className="flex items-center gap-3">
-                  <EmojiBadge emoji={s.category.emoji} color={color(s.category.color)} size={38} />
+                  <IconBadge icon={s.category.icon} color={color(s.category.color)} size={38} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{s.category.name}</span>
@@ -157,12 +157,12 @@ export default function Budgets() {
               {unbudgeted.map((c) =>
                 editing === c.id ? (
                   <div key={c.id} className="flex items-center gap-2 rounded-full border border-accent bg-card py-1 pr-1 pl-3 text-sm">
-                    {c.emoji} {c.name}
+                    {c.name}
                     <LimitEditor onCancel={() => setEditing(null)} onSave={(v) => { actions.setBudget(c.id, v); setEditing(null) }} />
                   </div>
                 ) : (
                   <button key={c.id} onClick={() => setEditing(c.id)} className="flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-line px-3 py-1.5 text-sm text-muted hover:bg-elev">
-                    <Plus size={13} /> {c.emoji} {c.name}
+                    <Plus size={13} /> {c.name}
                   </button>
                 ),
               )}
@@ -175,11 +175,10 @@ export default function Budgets() {
         <SectionTitle action={<span className="text-sm text-muted">Next 30 days · <Money value={upcomingTotal} always className="font-semibold text-ink" /></span>}>Upcoming bills</SectionTitle>
         <Card className="p-1.5">
           {upcoming.length === 0 ? (
-            <Empty icon="🧾" title="Nothing due in the next 30 days" />
+            <Empty title="Nothing due in the next 30 days" />
           ) : (
             upcoming.map((u, i) => {
               const days = daysBetween(todayISO(), u.date)
-              const cat = cats.get(u.r.categoryId)
               const pot = u.r.potId ? pots.get(u.r.potId) : undefined
               const short = coverage[i]
               return (
@@ -189,10 +188,10 @@ export default function Budgets() {
                     <span className="num text-lg leading-tight font-bold">{format(parseISO(u.date), 'd')}</span>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate font-medium">{cat?.emoji} {u.r.name}</div>
+                    <div className="truncate font-medium">{u.r.name}</div>
                     <div className="flex flex-wrap items-center gap-x-2 text-xs text-faint">
                       <span>{days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`}</span>
-                      {pot && <span>· from {pot.emoji} {pot.name}</span>}
+                      {pot && <span>· from {pot.name}</span>}
                       {short != null && (short === 0 ? (
                         <span className="flex items-center gap-0.5 text-good"><CheckCircle2 size={12} /> Covered</span>
                       ) : (
@@ -211,12 +210,12 @@ export default function Budgets() {
       <section>
         <SectionTitle action={<Button size="sm" onClick={() => setRecForm({ open: true })}><Plus size={15} /> Add</Button>}>Recurring transactions</SectionTitle>
         <Card className="p-1.5">
-          {data.recurring.length === 0 && <Empty icon="🔁" title="No recurring transactions">Rent, subscriptions and gym memberships are added automatically when they’re due.</Empty>}
+          {data.recurring.length === 0 && <Empty title="No recurring transactions">Rent, subscriptions and gym memberships are added automatically when they’re due.</Empty>}
           {[...data.recurring].sort((a, b) => Number(b.active) - Number(a.active) || a.nextDate.localeCompare(b.nextDate)).map((r) => {
             const cat = cats.get(r.categoryId)
             return (
               <div key={r.id} className={cx('flex items-center gap-3 rounded-xl px-2.5 py-2', !r.active && 'opacity-55')}>
-                <EmojiBadge emoji={cat?.emoji ?? '🔁'} color={cat ? color(cat.color) : undefined} size={36} />
+                <IconBadge icon={cat?.icon} color={cat ? color(cat.color) : undefined} size={36} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">{r.name}</div>
                   <div className="truncate text-xs text-faint">

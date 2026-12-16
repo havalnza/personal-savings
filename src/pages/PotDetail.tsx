@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { POT_TYPE_LABEL } from '../components/PotCard'
 import { MoveMoney, PotForm } from '../components/PotForms'
-import { Button, Card, EmojiBadge, Empty, IconButton, Money, ProgressBar, SectionTitle, cx } from '../components/ui'
+import { Button, Card, IconBadge, Empty, IconButton, Money, ProgressBar, SectionTitle, cx } from '../components/ui'
 import { format, parseISO, shortDate } from '../lib/dates'
 import { goalPlan, potBalances } from '../lib/ledger'
 import type { Cents, ISODate } from '../lib/types'
@@ -44,17 +44,17 @@ export default function PotDetail() {
     const srcs = new Map(data.incomeSources.map((s) => [s.id, s]))
     for (const pd of data.paydays) {
       const src = srcs.get(pd.incomeSourceId)
-      for (const r of pd.resets) if (r.potId === pot.id) out.push({ key: pd.id + 'r', date: pd.date, label: 'New month reset', sub: 'Leftover returned to available', amount: -r.amount, icon: 'move', onClick: () => nav(`/paydays/${pd.id}`) })
-      for (const a of pd.allocations) if (a.potId === pot.id) out.push({ key: pd.id + 'a', date: pd.date, label: `Payday · ${src?.name ?? 'Income'}`, sub: 'Distributed by your rules', amount: a.amount, icon: 'pay', onClick: () => nav(`/paydays/${pd.id}`) })
+      for (const r of pd.resets) if (r.potId === pot.id) out.push({ key: pd.id + 'r', date: pd.date, label: 'New month', sub: 'Leftover went back to your balance', amount: -r.amount, icon: 'move', onClick: () => nav(`/paydays/${pd.id}`) })
+      for (const a of pd.allocations) if (a.potId === pot.id) out.push({ key: pd.id + 'a', date: pd.date, label: `Payday · ${src?.name ?? 'Income'}`, sub: 'Split from your income', amount: a.amount, icon: 'pay', onClick: () => nav(`/paydays/${pd.id}`) })
     }
     for (const pt of data.potTransfers) {
-      if (pt.toPotId === pot.id) out.push({ key: pt.id, date: pt.date, label: pt.fromPotId ? `From ${pots.get(pt.fromPotId)?.name}` : 'Added from available', sub: pt.note ?? 'Moved in', amount: pt.amount, icon: 'move' })
-      if (pt.fromPotId === pot.id) out.push({ key: pt.id + 'o', date: pt.date, label: pt.toPotId ? `To ${pots.get(pt.toPotId)?.name}` : 'Back to available', sub: pt.note ?? 'Moved out', amount: -pt.amount, icon: 'move' })
+      if (pt.toPotId === pot.id) out.push({ key: pt.id, date: pt.date, label: pt.fromPotId ? `From ${pots.get(pt.fromPotId)?.name}` : 'Added from your balance', sub: pt.note ?? 'Moved in', amount: pt.amount, icon: 'move' })
+      if (pt.fromPotId === pot.id) out.push({ key: pt.id + 'o', date: pt.date, label: pt.toPotId ? `To ${pots.get(pt.toPotId)?.name}` : 'Back to your balance', sub: pt.note ?? 'Moved out', amount: -pt.amount, icon: 'move' })
     }
     for (const t of data.transactions) {
       if (t.potId !== pot.id) continue
       const cat = t.categoryId ? cats.get(t.categoryId) : undefined
-      out.push({ key: t.id, date: t.date, label: t.merchant || cat?.name || 'Transaction', sub: `${cat?.emoji ?? ''} ${cat?.name ?? ''}`, amount: t.type === 'expense' ? -t.amount : t.amount, icon: t.type === 'expense' ? 'out' : 'in', onClick: () => openTx({ tx: t }) })
+      out.push({ key: t.id, date: t.date, label: t.merchant || cat?.name || 'Transaction', sub: `${cat?.name ?? ''}`, amount: t.type === 'expense' ? -t.amount : t.amount, icon: t.type === 'expense' ? 'out' : 'in', onClick: () => openTx({ tx: t }) })
     }
     return out.sort((a, b) => b.date.localeCompare(a.date))
   }, [data, pot, nav, openTx])
@@ -97,7 +97,7 @@ export default function PotDetail() {
       <Card className="overflow-hidden">
         <div className="p-5 sm:p-6" style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${c} 14%, transparent), transparent 70%)` }}>
           <div className="flex items-center gap-3">
-            <EmojiBadge emoji={pot.emoji} color={c} size={52} />
+            <IconBadge icon={pot.icon} color={c} size={52} />
             <div>
               <h1 className="text-xl font-bold tracking-tight">{pot.name}</h1>
               <span className="text-sm text-muted">{POT_TYPE_LABEL[pot.type]} pot</span>
@@ -126,7 +126,7 @@ export default function PotDetail() {
             <Target size={18} className="mt-0.5 shrink-0 text-accent" />
             <div>
               {plan.reached ? (
-                <span className="font-medium text-good">Goal reached! 🎉 You could move the extra to another pot.</span>
+                <span className="font-medium text-good">Goal reached. You could move the extra to another pot.</span>
               ) : plan.overdue ? (
                 <span>The target date has passed — <Money value={plan.left} className="font-semibold" /> still to go. Pick a new date?</span>
               ) : plan.perMonth != null ? (
@@ -181,7 +181,7 @@ export default function PotDetail() {
       <Card className="p-3 sm:p-4">
         <SectionTitle className="px-2 pt-1">Activity</SectionTitle>
         {moves.length === 0 ? (
-          <Empty icon="🪙" title="Nothing here yet">Money added by paydays, transfers and spending from this pot shows up here.</Empty>
+          <Empty title="Nothing here yet">Money added by paydays, transfers and spending from this pot shows up here.</Empty>
         ) : (
           moves.slice(0, 80).map((m) => {
             const Icon = m.icon === 'pay' ? Banknote : m.icon === 'in' ? ArrowDownLeft : m.icon === 'out' ? ArrowUpRight : ArrowLeftRight

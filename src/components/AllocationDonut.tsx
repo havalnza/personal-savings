@@ -5,7 +5,7 @@ import { useMoney, useSettings } from '../store/hooks'
 export interface DonutItem {
   key: string
   name: string
-  emoji?: string
+  icon?: string
   color: string
   value: Cents
 }
@@ -48,7 +48,7 @@ export function Donut({ items, center, sub, size = 220 }: { items: DonutItem[]; 
                     <div className="flex items-center gap-2">
                       <span className="size-2.5 rounded-full" style={{ background: p.color }} />
                       <span className="font-medium">
-                        {p.emoji} {p.name}
+                        {p.name}
                       </span>
                     </div>
                     <div className="num mt-0.5 text-muted">{hideBalance ? '••••' : fmt(p.value)}</div>

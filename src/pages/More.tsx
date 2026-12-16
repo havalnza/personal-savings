@@ -1,16 +1,12 @@
 import { ChevronRight, History } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { NAV } from '../components/Layout'
+import { MORE } from '../components/Layout'
 import { Card, PageHeader } from '../components/ui'
 
 export default function More() {
-  const items = [
-    ...NAV.filter((n) => ['/payday', '/budgets', '/income'].includes(n.to)),
-    { to: '/paydays', label: 'Payday history', icon: History },
-    ...NAV.filter((n) => n.to === '/settings'),
-  ]
+  const items = [MORE[0], { to: '/paydays', label: 'Past paydays', icon: History }, ...MORE.slice(1)]
   return (
-    <div>
+    <div className="mx-auto max-w-2xl">
       <PageHeader title="More" />
       <Card className="divide-y divide-line">
         {items.map((n) => (

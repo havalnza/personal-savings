@@ -44,44 +44,44 @@ export function defaultSettings(currency = DEFAULT_CURRENCY.currency, locale = D
 
 export function defaultCategories(): Category[] {
   const t = Date.now()
-  const e = (id: string, name: string, emoji: string, color: string, monthlyLimit?: number): Category => ({
-    id, name, emoji, color, kind: 'expense', builtin: true, updatedAt: t,
+  const e = (id: string, name: string, icon: string, color: string, monthlyLimit?: number): Category => ({
+    id, name, icon, color, kind: 'expense', builtin: true, updatedAt: t,
     monthlyLimit: monthlyLimit ? C(monthlyLimit) : undefined,
   })
-  const i = (id: string, name: string, emoji: string, color: string): Category => ({
-    id, name, emoji, color, kind: 'income', builtin: true, updatedAt: t,
+  const i = (id: string, name: string, icon: string, color: string): Category => ({
+    id, name, icon, color, kind: 'income', builtin: true, updatedAt: t,
   })
   return [
-    e('cat_housing', 'Rent & Housing', '🏠', P(0)),
-    e('cat_groceries', 'Groceries', '🛒', P(1), 500),
-    e('cat_dining', 'Food & Dining', '🍜', P(2), 250),
-    e('cat_transport', 'Transport', '🚗', P(3), 200),
-    e('cat_shopping', 'Shopping', '🛍️', P(4), 200),
-    e('cat_bills', 'Bills & Utilities', '🧾', P(5)),
-    e('cat_subs', 'Subscriptions', '🔁', P(6), 60),
-    e('cat_fun', 'Entertainment', '🎬', P(7), 120),
-    e('cat_health', 'Health', '💊', N(0)),
-    e('cat_travel', 'Travel', '✈️', N(1)),
-    e('cat_personal', 'Personal Care', '💇', N(2)),
-    e('cat_gifts', 'Gifts', '🎁', N(0)),
-    e('cat_education', 'Education', '📚', N(1)),
-    e('cat_other', 'Other', '📦', N(2)),
-    i('cat_salary', 'Salary', '💼', P(0)),
-    i('cat_freelance', 'Freelance', '💻', P(1)),
-    i('cat_bonus', 'Bonus', '🎉', P(2)),
-    i('cat_interest', 'Interest', '🏦', P(3)),
-    i('cat_refund', 'Refunds', '↩️', P(4)),
-    i('cat_other_income', 'Other income', '💰', P(5)),
+    e('cat_housing', 'Rent', 'home', P(0)),
+    e('cat_groceries', 'Groceries', 'cart', P(1), 500),
+    e('cat_dining', 'Eating out', 'food', P(2), 250),
+    e('cat_transport', 'Transport', 'car', P(3), 200),
+    e('cat_shopping', 'Shopping', 'bag', P(4), 200),
+    e('cat_bills', 'Bills', 'receipt', P(5)),
+    e('cat_subs', 'Subscriptions', 'repeat', P(6), 60),
+    e('cat_fun', 'Entertainment', 'film', P(7), 120),
+    e('cat_health', 'Health', 'health', N(0)),
+    e('cat_travel', 'Travel', 'plane', N(1)),
+    e('cat_personal', 'Personal care', 'scissors', N(2)),
+    e('cat_gifts', 'Gifts', 'gift', N(0)),
+    e('cat_education', 'Education', 'school', N(1)),
+    e('cat_other', 'Other', 'other', N(2)),
+    i('cat_salary', 'Salary', 'work', P(0)),
+    i('cat_freelance', 'Freelance', 'laptop', P(1)),
+    i('cat_bonus', 'Bonus', 'sparkles', P(2)),
+    i('cat_interest', 'Interest', 'bank', P(3)),
+    i('cat_refund', 'Refunds', 'refund', P(4)),
+    i('cat_other_income', 'Other income', 'piggy', P(5)),
   ]
 }
 
 export function emptyData(currency = DEFAULT_CURRENCY.currency, locale = DEFAULT_CURRENCY.locale): AppData {
   const settings = defaultSettings(currency, locale)
   const t = Date.now()
-  const checking: Account = { id: 'acc_checking', name: 'Main account', type: 'checking', emoji: '🏦', openingBalance: 0, updatedAt: t }
-  const free: Pot = { id: 'pot_free', name: 'Free Spending', emoji: '🎉', color: P(7), type: 'spending', order: 0, updatedAt: t }
+  const checking: Account = { id: 'acc_checking', name: 'Main account', type: 'checking', icon: 'bank', openingBalance: 0, updatedAt: t }
+  const free: Pot = { id: 'pot_free', name: 'Free Spending', icon: 'sparkles', color: P(7), type: 'spending', order: 0, updatedAt: t }
   const salary: IncomeSource = {
-    id: 'inc_salary', name: 'Salary', emoji: '💼', categoryId: 'cat_salary', accountId: checking.id,
+    id: 'inc_salary', name: 'Salary', icon: 'work', categoryId: 'cat_salary', accountId: checking.id,
     payDay: 28, resetPots: true, autoDeposit: false,
     rules: [{ id: uid('rule'), potId: free.id, kind: 'remainder', value: 0 }], updatedAt: t,
   }
@@ -121,29 +121,29 @@ export function sampleData(today = new Date(), currency = DEFAULT_CURRENCY.curre
   const iso = (y: number, m: number, d: number) => toISO(new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate())))
 
   const accounts: Account[] = [
-    { id: 'acc_checking', name: 'Everyday Checking', type: 'checking', emoji: '🏦', openingBalance: C(1850), updatedAt: t },
-    { id: 'acc_savings', name: 'High-Yield Savings', type: 'savings', emoji: '💰', openingBalance: C(7400), updatedAt: t },
-    { id: 'acc_cash', name: 'Cash Wallet', type: 'cash', emoji: '💵', openingBalance: C(140), updatedAt: t },
+    { id: 'acc_checking', name: 'Everyday Checking', type: 'checking', icon: 'bank', openingBalance: C(1850), updatedAt: t },
+    { id: 'acc_savings', name: 'High-Yield Savings', type: 'savings', icon: 'piggy', openingBalance: C(7400), updatedAt: t },
+    { id: 'acc_cash', name: 'Cash Wallet', type: 'cash', icon: 'cash', openingBalance: C(140), updatedAt: t },
   ]
 
-  const pot = (id: string, name: string, emoji: string, ci: number, type: Pot['type'], order: number, goal?: number, targetDate?: string): Pot => ({
-    id, name, emoji, color: P(ci), type, order, goal: goal ? C(goal) : undefined, targetDate, updatedAt: t,
+  const pot = (id: string, name: string, icon: string, ci: number, type: Pot['type'], order: number, goal?: number, targetDate?: string): Pot => ({
+    id, name, icon, color: P(ci), type, order, goal: goal ? C(goal) : undefined, targetDate, updatedAt: t,
   })
   const pots: Pot[] = [
-    pot('pot_rent', 'Rent', '🏠', 0, 'bills', 0, 1400),
-    pot('pot_utils', 'Utilities & Internet', '⚡', 3, 'bills', 1, 220),
-    pot('pot_groceries', 'Groceries', '🛒', 1, 'spending', 2, 450),
-    pot('pot_emergency', 'Emergency Fund', '🛟', 2, 'savings', 3, 12000),
-    pot('pot_invest', 'Investments', '📈', 5, 'savings', 4),
-    pot('pot_japan', 'Japan Trip', '🗾', 4, 'savings', 5, 4000, toISO(addMonths(today, 10))),
-    pot('pot_laptop', 'New Laptop', '💻', 6, 'savings', 6, 1800, toISO(addMonths(today, 4))),
-    pot('pot_free', 'Free Spending', '🎉', 7, 'spending', 7, 720),
+    pot('pot_rent', 'Rent', 'home', 0, 'bills', 0, 1400),
+    pot('pot_utils', 'Utilities & Internet', 'zap', 3, 'bills', 1, 220),
+    pot('pot_groceries', 'Groceries', 'cart', 1, 'spending', 2, 450),
+    pot('pot_emergency', 'Emergency Fund', 'shield', 2, 'savings', 3, 12000),
+    pot('pot_invest', 'Investments', 'growth', 5, 'savings', 4),
+    pot('pot_japan', 'Japan Trip', 'plane', 4, 'savings', 5, 4000, toISO(addMonths(today, 10))),
+    pot('pot_laptop', 'New Laptop', 'laptop', 6, 'savings', 6, 1800, toISO(addMonths(today, 4))),
+    pot('pot_free', 'Free Spending', 'sparkles', 7, 'spending', 7, 720),
   ]
 
   const rule = (potId: string, kind: 'fixed' | 'percent' | 'remainder', value: number) => ({ id: uid('rule'), potId, kind, value })
   const incomeSources: IncomeSource[] = [
     {
-      id: 'inc_salary', name: 'Salary — Northwind Labs', emoji: '💼', categoryId: 'cat_salary', accountId: 'acc_checking',
+      id: 'inc_salary', name: 'Salary — Northwind Labs', icon: 'work', categoryId: 'cat_salary', accountId: 'acc_checking',
       expectedAmount: C(4200), payDay: 28, autoDeposit: false, resetPots: true, updatedAt: t,
       rules: [
         rule('pot_rent', 'fixed', C(1400)),
@@ -157,12 +157,12 @@ export function sampleData(today = new Date(), currency = DEFAULT_CURRENCY.curre
       ],
     },
     {
-      id: 'inc_freelance', name: 'Freelance design', emoji: '🎨', categoryId: 'cat_freelance', accountId: 'acc_checking',
+      id: 'inc_freelance', name: 'Freelance design', icon: 'art', categoryId: 'cat_freelance', accountId: 'acc_checking',
       resetPots: false, updatedAt: t,
       rules: [rule('pot_invest', 'percent', 3000), rule('pot_japan', 'percent', 2000), rule('pot_free', 'remainder', 0)],
     },
     {
-      id: 'inc_bonus', name: 'Bonus', emoji: '🎉', categoryId: 'cat_bonus', accountId: 'acc_checking', resetPots: false,
+      id: 'inc_bonus', name: 'Bonus', icon: 'sparkles', categoryId: 'cat_bonus', accountId: 'acc_checking', resetPots: false,
       rules: [], updatedAt: t,
     },
   ]

@@ -1,7 +1,8 @@
+import { iconFromLegacy } from '../lib/icons'
 import { ask } from '../components/Confirm'
 import { Database, Download, Monitor, Moon, Pencil, Plus, RotateCcw, Sun, Trash2, Upload } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Button, Card, ColorPicker, EmojiBadge, EmojiPicker, Field, IconButton, Input, Money, PageHeader, SectionTitle, Segmented, Select, Sheet, Toggle } from '../components/ui'
+import { Button, Card, ColorPicker, IconBadge, IconPicker, Field, IconButton, Input, Money, PageHeader, SectionTitle, Segmented, Select, Sheet, Toggle } from '../components/ui'
 import { format } from '../lib/dates'
 import { download, toCSV } from '../lib/exporters'
 import { uid } from '../lib/id'
@@ -15,19 +16,19 @@ import { toast } from '../store/toast'
 
 function AccountForm({ open, onClose, account }: { open: boolean; onClose: () => void; account?: Account }) {
   const [name, setName] = useState('')
-  const [emoji, setEmoji] = useState('🏦')
+  const [icon, setIcon] = useState('bank')
   const [type, setType] = useState<AccountType>('checking')
   const [opening, setOpening] = useState('')
   useEffect(() => {
     if (!open) return
     setName(account?.name ?? '')
-    setEmoji(account?.emoji ?? '🏦')
+    setIcon(iconFromLegacy(account?.icon, 'bank'))
     setType(account?.type ?? 'checking')
     setOpening(centsToInput(account?.openingBalance ?? 0))
   }, [open, account])
   const save = () => {
     if (!name.trim()) return
-    actions.saveAccount({ id: account?.id ?? uid('acc'), name: name.trim(), emoji, type, openingBalance: parseMoney(opening) ?? 0, updatedAt: Date.now() })
+    actions.saveAccount({ id: account?.id ?? uid('acc'), name: name.trim(), icon, type, openingBalance: parseMoney(opening) ?? 0, updatedAt: Date.now() })
     onClose()
   }
   return (
@@ -47,7 +48,7 @@ function AccountForm({ open, onClose, account }: { open: boolean; onClose: () =>
             <Input inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} />
           </Field>
         </div>
-        <EmojiPicker value={emoji} onChange={setEmoji} />
+        <IconPicker value={icon} onChange={setIcon} />
       </div>
     </Sheet>
   )
@@ -55,19 +56,19 @@ function AccountForm({ open, onClose, account }: { open: boolean; onClose: () =>
 
 function CategoryForm({ open, onClose, category }: { open: boolean; onClose: () => void; category?: Category }) {
   const [name, setName] = useState('')
-  const [emoji, setEmoji] = useState('📦')
+  const [icon, setIcon] = useState('other')
   const [color, setColor] = useState(ALL_COLORS[8].light)
   const [kind, setKind] = useState<'expense' | 'income'>('expense')
   useEffect(() => {
     if (!open) return
     setName(category?.name ?? '')
-    setEmoji(category?.emoji ?? '📦')
+    setIcon(iconFromLegacy(category?.icon, 'other'))
     setColor(category?.color ?? ALL_COLORS[8].light)
     setKind(category?.kind ?? 'expense')
   }, [open, category])
   const save = () => {
     if (!name.trim()) return
-    actions.saveCategory({ ...(category ?? {}), id: category?.id ?? uid('cat'), name: name.trim(), emoji, color, kind, updatedAt: Date.now() })
+    actions.saveCategory({ ...(category ?? {}), id: category?.id ?? uid('cat'), name: name.trim(), icon, color, kind, updatedAt: Date.now() })
     onClose()
   }
   return (
@@ -80,7 +81,7 @@ function CategoryForm({ open, onClose, category }: { open: boolean; onClose: () 
           <ColorPicker value={color} onChange={setColor} colors={ALL_COLORS} />
           <p className="mt-2 text-xs text-faint">Grey tones are grouped under “Other” in charts.</p>
         </div>
-        <EmojiPicker value={emoji} onChange={setEmoji} />
+        <IconPicker value={icon} onChange={setIcon} />
       </div>
     </Sheet>
   )
@@ -161,7 +162,7 @@ export default function Settings() {
         <div className="-mx-2">
           {data.accounts.map((a) => (
             <div key={a.id} className="flex items-center gap-3 rounded-xl px-2 py-2">
-              <EmojiBadge emoji={a.emoji} size={36} />
+              <IconBadge icon={a.icon} size={36} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium">{a.name}</div>
                 <div className="text-xs text-faint capitalize">{a.type}</div>
@@ -182,7 +183,7 @@ export default function Settings() {
         <div className="mt-3 grid gap-1 sm:grid-cols-2">
           {data.categories.filter((c) => c.kind === catKind).map((c) => (
             <div key={c.id} className="flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-elev">
-              <EmojiBadge emoji={c.emoji} color={color(c.color)} size={34} />
+              <IconBadge icon={c.icon} color={color(c.color)} size={34} />
               <span className="flex-1 truncate text-sm font-medium">{c.name}</span>
               <IconButton label={`Edit ${c.name}`} onClick={() => setCat({ open: true, item: c })}><Pencil size={15} /></IconButton>
               {c.id !== 'cat_other' && c.id !== 'cat_other_income' && (
