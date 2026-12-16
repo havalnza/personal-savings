@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { ICONS, ICON_KEYS, iconFor } from '../lib/icons'
 import { useMoney, useSettings } from '../store/hooks'
 import type { Cents } from '../lib/types'
+import { t, tt } from '../lib/i18n'
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(' ')
@@ -20,7 +21,7 @@ export function Card({ className, children, ...rest }: { className?: string; chi
 export function SectionTitle({ children, action, className }: { children: ReactNode; action?: ReactNode; className?: string }) {
   return (
     <div className={cx('mb-3 flex items-center justify-between gap-3', className)}>
-      <h2 className="text-[15px] font-semibold tracking-tight text-ink">{children}</h2>
+      <h2 className="text-[15px] font-semibold tracking-tight text-ink">{tt(children)}</h2>
       {action}
     </div>
   )
@@ -53,7 +54,7 @@ export function Button({
       )}
       {...rest}
     >
-      {children}
+      {tt(children)}
     </button>
   )
 }
@@ -62,8 +63,8 @@ export function IconButton({ label, className, children, ...rest }: ButtonHTMLAt
   return (
     <button
       type="button"
-      aria-label={label}
-      title={label}
+      aria-label={t(label)}
+      title={t(label)}
       className={cx('inline-flex size-9 cursor-pointer items-center justify-center rounded-xl text-muted transition hover:bg-elev hover:text-ink', className)}
       {...rest}
     >
@@ -94,9 +95,9 @@ export function Money({
   const { hideBalance } = useSettings()
   const hidden = hideBalance && !always
   return (
-    <span className={cx('num', colored && value > 0 && 'text-good', className)}>
+    <bdi className={cx('num', colored && value > 0 && 'text-good', className)}>
       {hidden ? '••••' : fmt(value, { sign, compact, noCents })}
-    </span>
+    </bdi>
   )
 }
 
@@ -162,7 +163,7 @@ export function Sheet({ open, onClose, title, children, footer, wide }: { open: 
       >
         <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
           <div className="mx-auto mb-1 h-1 w-10 rounded-full bg-line sm:hidden absolute left-1/2 top-2 -translate-x-1/2" />
-          <h3 className="text-base font-semibold tracking-tight">{title}</h3>
+          <h3 className="text-base font-semibold tracking-tight">{tt(title)}</h3>
           <IconButton label="Close" onClick={onClose}>
             <X size={18} />
           </IconButton>
@@ -178,9 +179,9 @@ export function Sheet({ open, onClose, title, children, footer, wide }: { open: 
 export function Field({ label, children, hint, className }: { label: string; children: ReactNode; hint?: ReactNode; className?: string }) {
   return (
     <label className={cx('block', className)}>
-      <span className="mb-1.5 block text-[13px] font-medium text-muted">{label}</span>
+      <span className="mb-1.5 block text-[13px] font-medium text-muted">{t(label)}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-faint">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs text-faint">{tt(hint)}</span>}
     </label>
   )
 }
@@ -188,20 +189,20 @@ export function Field({ label, children, hint, className }: { label: string; chi
 const inputCls =
   'h-11 w-full rounded-xl border border-line bg-card px-3 text-[15px] text-ink outline-none transition placeholder:text-faint focus:border-accent focus:ring-3 focus:ring-accent/15'
 
-export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cx(inputCls, className)} {...rest} />
+export function Input({ className, placeholder, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input className={cx(inputCls, className)} placeholder={placeholder && t(placeholder)} {...rest} />
 }
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={cx(inputCls, 'appearance-none bg-[length:16px] bg-[right_10px_center] bg-no-repeat pr-8', className)} style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b90a1' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }} {...rest}>
+    <select className={cx(inputCls, 'appearance-none bg-[length:16px] bg-[right_10px_center] bg-no-repeat pr-8 rtl:bg-[left_10px_center] rtl:pr-3 rtl:pl-8', className)} style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b90a1' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }} {...rest}>
       {children}
     </select>
   )
 }
 
-export function Textarea({ className, ...rest }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cx(inputCls, 'h-auto min-h-[72px] py-2.5', className)} {...rest} />
+export function Textarea({ className, placeholder, ...rest }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea className={cx(inputCls, 'h-auto min-h-[72px] py-2.5', className)} placeholder={placeholder && t(placeholder)} {...rest} />
 }
 
 export function Segmented<T extends string>({ value, onChange, options, className, size = 'md' }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; className?: string; size?: 'sm' | 'md' }) {
@@ -220,7 +221,7 @@ export function Segmented<T extends string>({ value, onChange, options, classNam
             value === o.value ? 'bg-card text-ink shadow-sm' : 'text-muted hover:text-ink',
           )}
         >
-          {o.label}
+          {tt(o.label)}
         </button>
       ))}
     </div>
@@ -232,8 +233,8 @@ export function Toggle({ checked, onChange, label, description }: { checked: boo
   return (
     <div className="flex items-center justify-between gap-4 py-1">
       <label htmlFor={id} className="cursor-pointer">
-        <span className="block text-sm font-medium">{label}</span>
-        {description && <span className="block text-xs text-faint">{description}</span>}
+        <span className="block text-sm font-medium">{tt(label)}</span>
+        {description && <span className="block text-xs text-faint">{tt(description)}</span>}
       </label>
       <button
         id={id}
@@ -243,7 +244,7 @@ export function Toggle({ checked, onChange, label, description }: { checked: boo
         onClick={() => onChange(!checked)}
         className={cx('relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition', checked ? 'bg-accent' : 'bg-line')}
       >
-        <span className={cx('absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow transition', checked && 'translate-x-5')} />
+        <span className={cx('absolute start-0.5 top-0.5 size-5 rounded-full bg-white shadow transition', checked && 'translate-x-5 rtl:-translate-x-5')} />
       </button>
     </div>
   )
@@ -266,8 +267,8 @@ export function Empty({ icon, title, children, action }: { icon?: ReactNode; tit
   return (
     <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
       {icon && <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-elev text-muted">{icon}</div>}
-      <div className="font-semibold">{title}</div>
-      {children && <div className="mt-1 max-w-sm text-sm text-muted">{children}</div>}
+      <div className="font-semibold">{t(title)}</div>
+      {children && <div className="mt-1 max-w-sm text-sm text-muted">{tt(children)}</div>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   )
@@ -275,15 +276,15 @@ export function Empty({ icon, title, children, action }: { icon?: ReactNode; tit
 
 export function StatusPill({ level, children }: { level: 'ok' | 'warn' | 'over'; children: ReactNode }) {
   const cls = { ok: 'bg-good-soft text-good', warn: 'bg-warn-soft text-warn', over: 'bg-bad-soft text-bad' }[level]
-  return <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold', cls)}>{children}</span>
+  return <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold', cls)}>{tt(children)}</span>
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
+        <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">{tt(title)}</h1>
+        {subtitle && <p className="mt-0.5 text-sm text-muted">{tt(subtitle)}</p>}
       </div>
       {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
@@ -301,8 +302,8 @@ export function IconPicker({ value, onChange, color }: { value: string; onChange
             type="button"
             key={k}
             onClick={() => onChange(k)}
-            title={ICONS[k].label}
-            aria-label={ICONS[k].label}
+            title={t(ICONS[k].label)}
+            aria-label={t(ICONS[k].label)}
             aria-pressed={active}
             className={cx('flex aspect-square cursor-pointer items-center justify-center rounded-lg transition hover:bg-elev', active ? 'bg-accent-soft ring-2 ring-accent' : 'text-muted')}
             style={active && color ? { color } : undefined}

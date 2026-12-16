@@ -7,6 +7,7 @@ import type { Frequency, Recurring } from '../lib/types'
 import { useData } from '../store/hooks'
 import { actions } from '../store/store'
 import { Button, Field, Input, Segmented, Select, Sheet } from './ui'
+import { t } from '../lib/i18n'
 
 export function RecurringForm({ open, onClose, item }: { open: boolean; onClose: () => void; item?: Recurring }) {
   const data = useData()
@@ -61,10 +62,10 @@ export function RecurringForm({ open, onClose, item }: { open: boolean; onClose:
         <div className="flex gap-2">
           {item && (
             <Button variant="ghost" className="text-bad" onClick={() => { actions.deleteRecurring(item.id); onClose() }}>
-              <Trash2 size={16} /> Delete
+              <Trash2 size={16} /> {t('Delete')}
             </Button>
           )}
-          <Button variant="primary" size="lg" className="flex-1" onClick={save}>Save</Button>
+          <Button variant="primary" size="lg" className="flex-1" onClick={save}>{t('Save')}</Button>
         </div>
       }>
       <div className="space-y-4">
@@ -79,15 +80,15 @@ export function RecurringForm({ open, onClose, item }: { open: boolean; onClose:
           </Field>
           <Field label={type === 'expense' ? 'Paid from pot' : 'Add to pot'}>
             <Select value={potId} onChange={(e) => setPotId(e.target.value)}>
-              <option value="">No pot</option>
+              <option value="">{t('No pot')}</option>
               {data.pots.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </Select>
           </Field>
           <Field label="Repeats">
             <Select value={frequency} onChange={(e) => setFrequency(e.target.value as Frequency)}>
-              <option value="weekly">Every week</option>
-              <option value="monthly">Every month</option>
-              <option value="yearly">Every year</option>
+              <option value="weekly">{t('Every week')}</option>
+              <option value="monthly">{t('Every month')}</option>
+              <option value="yearly">{t('Every year')}</option>
             </Select>
           </Field>
           <Field label="Next date" hint="It’s added automatically on this date.">
@@ -99,7 +100,7 @@ export function RecurringForm({ open, onClose, item }: { open: boolean; onClose:
             </Select>
           </Field>
         </div>
-        {error && <p className="text-sm font-medium text-bad">{error}</p>}
+        {error && <p className="text-sm font-medium text-bad">{t(error)}</p>}
       </div>
     </Sheet>
   )

@@ -12,6 +12,7 @@ import { OTHER_COLOR } from '../lib/palette'
 import type { Cents, ID } from '../lib/types'
 import { useColor, useData, useIsDark, useMoney } from '../store/hooks'
 import { actions } from '../store/store'
+import { t, tr } from '../lib/i18n'
 
 interface Line {
   key: string
@@ -64,7 +65,7 @@ export default function Payday() {
     const fixedish: Line[] = []
     const rem: Line[] = []
     for (const l of dist.lines) {
-      const ruleLabel = l.kind === 'fixed' ? 'Fixed amount' : l.kind === 'percent' ? `${l.value / 100}% of income` : 'Whatever is left'
+      const ruleLabel = l.kind === 'fixed' ? t('Fixed amount') : l.kind === 'percent' ? t('{n}% of income', { n: l.value / 100 }) : t('Whatever is left')
       const line: Line = { key: l.ruleId ?? uid(), potId: l.potId, label: ruleLabel, computed: l.amount, requested: l.requested, capped: l.capped, kind: l.kind }
       ;(l.kind === 'remainder' ? rem : fixedish).push(line)
     }
@@ -72,7 +73,7 @@ export default function Payday() {
       const o = overrides[l.key]
       return o != null ? Math.max(0, parseMoney(o) ?? 0) : l.computed
     }
-    const extraLines: Line[] = extras.map((e) => ({ key: e.key, potId: e.potId, label: 'Added manually', computed: Math.max(0, parseMoney(e.amount) ?? 0), requested: 0, capped: false, kind: 'manual' }))
+    const extraLines: Line[] = extras.map((e) => ({ key: e.key, potId: e.potId, label: t('Added manually'), computed: Math.max(0, parseMoney(e.amount) ?? 0), requested: 0, capped: false, kind: 'manual' }))
     let used = fixedish.reduce((t, l) => t + val(l), 0) + extraLines.reduce((t, l) => t + l.computed, 0)
     const remOverridden = rem.filter((l) => overrides[l.key] != null)
     used += remOverridden.reduce((t, l) => t + val(l), 0)
@@ -91,9 +92,9 @@ export default function Payday() {
   const donutItems: DonutItem[] = [
     ...mergeByPot(lines.map((l) => ({ potId: l.potId, amount: l.computed }))).map((m) => {
       const p = potsById.get(m.potId)
-      return { key: m.potId, name: p?.name ?? 'Pot', icon: p?.icon, color: color(p?.color ?? '#888'), value: m.amount }
+      return { key: m.potId, name: p?.name ?? t('Pot'), icon: p?.icon, color: color(p?.color ?? '#888'), value: m.amount }
     }),
-    ...(unallocated > 0 ? [{ key: 'unallocated', name: 'Unallocated (available)', color: dark ? OTHER_COLOR.dark : OTHER_COLOR.light, value: unallocated }] : []),
+    ...(unallocated > 0 ? [{ key: 'unallocated', name: t('Not split (stays in your balance)'), color: dark ? OTHER_COLOR.dark : OTHER_COLOR.light, value: unallocated }] : []),
   ]
 
   const confirm = () => {
@@ -115,8 +116,8 @@ export default function Payday() {
       <div>
         <PageHeader title="Payday" />
         <Card className="p-6 text-center">
-          <p className="text-muted">Add an income source first, with the rules for splitting it.</p>
-          <Button variant="primary" className="mt-4" onClick={() => nav('/income')}>Set up income</Button>
+          <p className="text-muted">{t('Add an income source first, with the rules for splitting it.')}</p>
+          <Button variant="primary" className="mt-4" onClick={() => nav('/income')}>{t('Set up income')}</Button>
         </Card>
       </div>
     )
@@ -128,11 +129,11 @@ export default function Payday() {
         <div className="anim-pop mx-auto flex size-20 items-center justify-center rounded-full bg-good-soft text-good">
           <Check size={40} strokeWidth={2.5} />
         </div>
-        <h1 className="mt-5 text-2xl font-bold tracking-tight">Payday saved</h1>
+        <h1 className="mt-5 text-2xl font-bold tracking-tight">{t('Payday saved')}</h1>
         <p className="mt-1 text-muted">
-          <Money value={amount} always className="font-semibold text-ink" /> from {source?.name} was split across {lines.filter((l) => l.computed > 0).length} pots.
+          {tr('{a} from {name} was split across {n} pots.', { a: <Money value={amount} always className="font-semibold text-ink" />, name: source?.name ?? '', n: lines.filter((l) => l.computed > 0).length })}
         </p>
-        <Card className="mt-6 p-2 text-left">
+        <Card className="mt-6 p-2 text-start">
           {mergeByPot(lines.map((l) => ({ potId: l.potId, amount: l.computed }))).map((m, i) => {
             const p = potsById.get(m.potId)!
             return (
@@ -145,8 +146,8 @@ export default function Payday() {
           })}
         </Card>
         <div className="mt-6 flex justify-center gap-2">
-          <Button onClick={() => nav(`/paydays/${savedId}`)}>View record</Button>
-          <Button variant="primary" onClick={() => nav('/')}>Back home</Button>
+          <Button onClick={() => nav(`/paydays/${savedId}`)}>{t('View record')}</Button>
+          <Button variant="primary" onClick={() => nav('/')}>{t('Back home')}</Button>
         </div>
       </div>
     )
@@ -160,10 +161,10 @@ export default function Payday() {
         actions={
           step === 'input' ? (
             <Link to="/paydays">
-              <Button size="sm"><History size={15} /> History</Button>
+              <Button size="sm"><History size={15} /> {t('History')}</Button>
             </Link>
           ) : (
-            <Button size="sm" variant="ghost" onClick={() => setStep('input')}><ArrowLeft size={15} /> Back</Button>
+            <Button size="sm" variant="ghost" onClick={() => setStep('input')}><ArrowLeft size={15} className="rtl:-scale-x-100" /> {t('Back')}</Button>
           )
         }
       />
@@ -178,7 +179,7 @@ export default function Payday() {
                 </Select>
               </Field>
             )}
-            <div className="mt-5 text-center text-sm font-medium text-muted">How much did you receive?</div>
+            <div className="mt-5 text-center text-sm font-medium text-muted">{t('How much did you receive?')}</div>
             <div className="mt-1 flex items-baseline justify-center gap-2">
               <span className="text-2xl font-semibold text-good">{currencySymbol(data.settings.currency, data.settings.locale)}</span>
               <input
@@ -193,11 +194,11 @@ export default function Payday() {
               />
             </div>
             {source?.expectedAmount ? (
-              <p className="mt-1 text-center text-xs text-faint">Usually <Money value={source.expectedAmount} always /></p>
+              <p className="mt-1 text-center text-xs text-faint">{tr('Usually {a}', { a: <Money value={source.expectedAmount} always /> })}</p>
             ) : null}
 
             <button type="button" onClick={() => setMore((v) => !v)} className="mt-5 flex w-full cursor-pointer items-center justify-between rounded-xl bg-elev px-4 py-3 text-sm font-medium" aria-expanded={more}>
-              More options
+              {t('More options')}
               <ChevronDown size={18} className={cx('transition', more && 'rotate-180')} />
             </button>
             {more && (
@@ -217,14 +218,14 @@ export default function Payday() {
                   description="Leftover money in bills and spending pots goes back to your balance before the pots are refilled"
                 />
                 <Link to={`/income?edit=${source?.id}`} className="flex items-center gap-1.5 text-sm font-medium text-accent">
-                  <Settings2 size={15} /> Change how this income is split
+                  <Settings2 size={15} /> {t('Change how this income is split')}
                 </Link>
               </div>
             )}
           </Card>
 
           <Button variant="primary" size="lg" className="w-full" disabled={amount <= 0} onClick={() => setStep('preview')}>
-            See the split <ChevronRight size={18} />
+            {t('See the split')} <ChevronRight size={18} className="rtl:-scale-x-100" />
           </Button>
         </div>
       )}
@@ -232,15 +233,15 @@ export default function Payday() {
       {step === 'preview' && source && (
         <div className="grid gap-5 lg:grid-cols-5">
           <Card className="min-w-0 p-5 lg:sticky lg:top-6 lg:col-span-2 lg:self-start">
-            <p className="text-center text-sm text-muted">Here’s how your</p>
+            <p className="text-center text-sm text-muted">{t('Here’s how this will be split')}</p>
             <p className="text-center text-2xl font-bold tracking-tight">
-              <Money value={amount} always /> <span className="text-base font-medium text-muted">will be split</span>
+              <Money value={amount} always />
             </p>
             <div className="mt-4">
               <Donut
                 items={donutItems}
                 center={<span className="num text-2xl font-bold">{donutItems.filter((d) => d.key !== 'unallocated' && d.value > 0).length}</span>}
-                sub="pots"
+                sub={t('pots')}
               />
             </div>
             {/* Proportional flow bar */}
@@ -250,13 +251,13 @@ export default function Payday() {
               ))}
             </div>
             <div className="mt-4 space-y-1.5 text-sm">
-              <div className="flex justify-between"><span className="text-muted">Goes into pots</span><Money value={total} always className="font-semibold" /></div>
+              <div className="flex justify-between"><span className="text-muted">{t('Goes into pots')}</span><Money value={total} always className="font-semibold" /></div>
               <div className="flex justify-between">
-                <span className="text-muted">Stays in your balance</span>
+                <span className="text-muted">{t('Stays in your balance')}</span>
                 <Money value={unallocated} always className={cx('font-semibold', overAllocated && 'text-bad')} />
               </div>
               {reset && resetTotal !== 0 && (
-                <div className="flex justify-between text-faint"><span>Leftovers returned from last month</span><Money value={resetTotal} always /></div>
+                <div className="flex justify-between text-faint"><span>{t('Leftovers returned from last month')}</span><Money value={resetTotal} always /></div>
               )}
             </div>
           </Card>
@@ -266,9 +267,9 @@ export default function Payday() {
               <div className="flex items-start gap-2.5 rounded-xl border border-warn/30 bg-warn-soft p-3 text-sm text-warn">
                 <AlertTriangle size={18} className="mt-0.5 shrink-0" />
                 <div>
-                  <div className="font-semibold">Your split needs more than you received</div>
+                  <div className="font-semibold">{t('Your split needs more than you received')}</div>
                   <div>
-                    It needs <Money value={dist.requested} always />, which is <Money value={dist.overBy} always /> more. The last pots in the list got less. You can change the amounts below.
+                    {tr('It needs {a}, which is {b} more. The last pots in the list got less. You can change the amounts below.', { a: <Money value={dist.requested} always />, b: <Money value={dist.overBy} always /> })}
                   </div>
                 </div>
               </div>
@@ -276,7 +277,7 @@ export default function Payday() {
             {overAllocated && (
               <div className="flex items-start gap-2.5 rounded-xl border border-bad/30 bg-bad-soft p-3 text-sm text-bad">
                 <AlertTriangle size={18} className="mt-0.5 shrink-0" />
-                <div>You’ve allocated <Money value={-unallocated} always /> more than you received. Reduce an amount to continue.</div>
+                <div>{tr('You’ve split {a} more than you received. Reduce an amount to continue.', { a: <Money value={-unallocated} always /> })}</div>
               </div>
             )}
 
@@ -289,20 +290,20 @@ export default function Payday() {
                     <span className="num w-4 text-center text-xs text-faint">{i + 1}</span>
                     <IconBadge icon={p?.icon} color={color(p?.color ?? '#888')} size={36} />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium">{p?.name ?? 'Deleted pot'}</div>
+                      <div className="truncate text-sm font-medium">{p?.name ?? t('Deleted pot')}</div>
                       <div className="flex items-center gap-1.5 text-xs text-faint">
                         {l.label}
                         {l.capped && !isOverride && (
-                          <span className="font-medium text-warn">· reduced from {fmt(l.requested)}</span>
+                          <span className="font-medium text-warn">· {t('reduced from {amount}', { amount: fmt(l.requested) })}</span>
                         )}
-                        {isOverride && <span className="font-medium text-accent">· adjusted</span>}
+                        {isOverride && <span className="font-medium text-accent">· {t('adjusted')}</span>}
                       </div>
                     </div>
                     <div className="relative w-28">
                       <Input
                         inputMode="decimal"
-                        aria-label={`Amount for ${p?.name}`}
-                        className={cx('num h-10 pr-2 text-right text-sm font-semibold', isOverride && 'border-accent')}
+                        aria-label={t('Amount for {name}', { name: p?.name ?? '' })}
+                        className={cx('num h-10 pe-2 text-right text-sm font-semibold', isOverride && 'border-accent')}
                         value={l.kind === 'manual' ? extras.find((e) => e.key === l.key)?.amount ?? '' : overrides[l.key] ?? centsToInput(l.computed)}
                         onChange={(e) => {
                           const v = e.target.value.replace(/[^\d.,]/g, '')
@@ -332,14 +333,14 @@ export default function Payday() {
                   onChange={(e) => e.target.value && setExtras((x) => [...x, { key: uid('x'), potId: e.target.value, amount: '' }])}
                   aria-label="Add a pot to this split"
                 >
-                  <option value="">+ Add another pot to this split…</option>
+                  <option value="">{t('+ Add another pot to this split…')}</option>
                   {data.pots.filter((p) => !p.archived).map((p) => (
                     <option key={p.id} value={p.id}>{p.name}</option>
                   ))}
                 </Select>
                 {adjusted && (
                   <Button size="sm" variant="ghost" onClick={() => { setOverrides({}); setExtras([]) }}>
-                    <RotateCcw size={14} /> Reset all
+                    <RotateCcw size={14} /> {t('Reset all')}
                   </Button>
                 )}
               </div>
@@ -348,7 +349,7 @@ export default function Payday() {
             {reset && resets.length > 0 && (
               <details className="rounded-xl border border-line bg-card px-4 py-3 text-sm">
                 <summary className="cursor-pointer font-medium">
-                  <Money value={resetTotal} always /> left over from last month goes back to your balance first
+                  {tr('{a} left over from last month goes back to your balance first', { a: <Money value={resetTotal} always /> })}
                 </summary>
                 <ul className="mt-2 space-y-1 text-muted">
                   {resets.map((r) => {
@@ -365,14 +366,14 @@ export default function Payday() {
             )}
 
             <div className="flex gap-2">
-              <Button size="lg" onClick={() => setStep('input')}><ArrowLeft size={16} /> Back</Button>
+              <Button size="lg" onClick={() => setStep('input')}><ArrowLeft size={16} className="rtl:-scale-x-100" /> {t('Back')}</Button>
               <Button size="lg" variant="primary" className="flex-1" disabled={overAllocated || amount <= 0} onClick={confirm}>
-                <Check size={17} /> Save payday
+                <Check size={17} /> {t('Save payday')}
               </Button>
             </div>
             {!source.rules.length && extras.length === 0 && (
               <p className="flex items-center gap-1.5 text-sm text-muted">
-                <Plus size={14} /> Tip: add pots above to split this payment manually.
+                <Plus size={14} /> {t('Tip: add pots above to split this payment manually.')}
               </p>
             )}
           </div>

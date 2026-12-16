@@ -2,6 +2,7 @@ import { ChevronRight, History } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { MORE } from '../components/Layout'
 import { Card, PageHeader } from '../components/ui'
+import { t } from '../lib/i18n'
 
 export default function More() {
   const i = MORE.findIndex((m) => m.to === '/payday') + 1
@@ -15,8 +16,8 @@ export default function More() {
             <span className="flex size-9 items-center justify-center rounded-xl bg-accent-soft text-accent-ink">
               <n.icon size={18} />
             </span>
-            <span className="flex-1 font-medium">{n.label}</span>
-            <ChevronRight size={18} className="text-faint" />
+            <span className="flex-1 font-medium">{t(n.label)}</span>
+            <ChevronRight size={18} className="text-faint rtl:-scale-x-100" />
           </Link>
         ))}
       </Card>

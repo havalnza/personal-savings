@@ -17,6 +17,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useEffect } from 'react'
 import { useUI } from '../store/ui'
 import { cx } from './ui'
+import { t } from '../lib/i18n'
 import { Toaster } from './Toaster'
 import { TransactionForm } from './TransactionForm'
 
@@ -48,15 +49,15 @@ export function Layout() {
   return (
     <div className="min-h-dvh lg:flex">
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-card/60 px-4 py-6 backdrop-blur lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-e border-line bg-card/60 px-4 py-6 backdrop-blur lg:flex">
         <div className="mb-8 flex items-center gap-2.5 px-2">
           <img src="./favicon.svg" alt="" className="size-8" />
-          <span className="text-lg font-bold tracking-tight">Pocketwise</span>
+          <span className="text-lg font-bold tracking-tight">{t('Pocketwise')}</span>
         </div>
         <nav className="flex flex-1 flex-col gap-1">
           {[...NAV, null, ...MORE].map((n) =>
             n === null ? (
-              <div key="sep" className="mt-5 mb-1 px-3 text-xs font-medium text-faint">More</div>
+              <div key="sep" className="mt-5 mb-1 px-3 text-xs font-medium text-faint">{t('More')}</div>
             ) : (
               <NavLink
                 key={n.to}
@@ -70,7 +71,7 @@ export function Layout() {
                 }
               >
                 <n.icon size={18} />
-                {n.label}
+                {t(n.label)}
               </NavLink>
             ),
           )}
@@ -79,7 +80,7 @@ export function Layout() {
           onClick={() => openTxForm()}
           className="mt-4 flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent font-medium text-white shadow-sm transition hover:brightness-110 dark:text-[#0b0d12]"
         >
-          <Plus size={18} /> Add transaction
+          <Plus size={18} /> {t('Add transaction')}
         </button>
       </aside>
 
@@ -91,8 +92,8 @@ export function Layout() {
       {!loc.pathname.startsWith('/payday') && (
       <button
         onClick={() => openTxForm()}
-        aria-label="Add transaction"
-        className="fixed right-5 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 flex size-14 cursor-pointer items-center justify-center rounded-2xl bg-accent text-white shadow-lg shadow-accent/30 transition active:scale-95 lg:hidden dark:text-[#0b0d12]"
+        aria-label={t('Add transaction')}
+        className="fixed end-5 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 flex size-14 cursor-pointer items-center justify-center rounded-2xl bg-accent text-white shadow-lg shadow-accent/30 transition active:scale-95 lg:hidden dark:text-[#0b0d12]"
       >
         <Plus size={26} />
       </button>
@@ -111,12 +112,12 @@ export function Layout() {
               }
             >
               <n.icon size={22} />
-              {'short' in n ? n.short : n.label}
+              {t(('short' in n && n.short) || n.label)}
             </NavLink>
           ))}
           <NavLink to="/more" className={cx('flex flex-col items-center gap-0.5 pt-2.5 pb-2 text-[11px] font-medium', moreActive ? 'text-accent' : 'text-faint')}>
             {moreActive ? <LayoutGrid size={22} /> : <Menu size={22} />}
-            More
+            {t('More')}
           </NavLink>
         </div>
       </nav>

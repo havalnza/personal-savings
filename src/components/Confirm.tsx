@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { Button, Sheet } from './ui'
+import { t } from '../lib/i18n'
 
 interface ConfirmReq {
   title: string
@@ -26,17 +27,17 @@ export function ConfirmHost() {
     <Sheet
       open={!!req}
       onClose={() => done(false)}
-      title={req?.title ?? ''}
+      title={t(req?.title ?? '')}
       footer={
         <div className="flex gap-2">
-          <Button size="lg" className="flex-1" onClick={() => done(false)}>Cancel</Button>
+          <Button size="lg" className="flex-1" onClick={() => done(false)}>{t('Cancel')}</Button>
           <Button size="lg" variant={req?.danger ? 'danger' : 'primary'} className="flex-1" onClick={() => done(true)} autoFocus>
-            {req?.confirmLabel ?? 'Confirm'}
+            {t(req?.confirmLabel ?? 'Confirm')}
           </Button>
         </div>
       }
     >
-      {req?.message && <p className="text-sm text-muted">{req.message}</p>}
+      {req?.message && <p className="text-sm text-muted">{t(req.message)}</p>}
     </Sheet>
   )
 }

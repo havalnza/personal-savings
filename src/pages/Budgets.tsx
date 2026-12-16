@@ -9,6 +9,7 @@ import { centsToInput, parseMoney } from '../lib/money'
 import type { Recurring } from '../lib/types'
 import { useColor, useData, useMoney } from '../store/hooks'
 import { actions } from '../store/store'
+import { t, tr } from '../lib/i18n'
 
 const FREQ = { weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' }
 
@@ -21,7 +22,7 @@ function LimitEditor({ value, onSave, onCancel }: { value?: number; onSave: (c: 
   return (
     <div className="flex items-center gap-2">
       <Input autoFocus inputMode="decimal" className="h-9 w-28 text-sm" value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') onCancel() }} placeholder="Limit" />
-      <Button size="sm" variant="primary" onClick={commit}>Save</Button>
+      <Button size="sm" variant="primary" onClick={commit}>{t('Save')}</Button>
     </div>
   )
 }
@@ -95,7 +96,7 @@ export default function Budgets() {
       <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="text-sm text-muted">Overall monthly budget</div>
+            <div className="text-sm text-muted">{t('Overall monthly budget')}</div>
             {editingTotal ? (
               <LimitEditor value={data.settings.monthlyBudget} onCancel={() => setEditingTotal(false)} onSave={(c) => { actions.updateSettings({ monthlyBudget: c ?? 0 }); setEditingTotal(false) }} />
             ) : (
@@ -104,16 +105,16 @@ export default function Budgets() {
               </button>
             )}
           </div>
-          <div className="text-right text-sm text-muted">
-            Category limits add up to <Money value={totalLimits} noCents always className="font-semibold text-ink" />
+          <div className="text-end text-sm text-muted">
+            {tr('Category limits add up to {a}', { a: <Money value={totalLimits} noCents always className="font-semibold text-ink" /> })}
           </div>
         </div>
       </Card>
 
       <section>
-        <SectionTitle>Category budgets</SectionTitle>
+        <SectionTitle>{t('Category budgets')}</SectionTitle>
         <Card className="divide-y divide-line">
-          {statuses.length === 0 && <Empty title="No budgets yet">Set a monthly limit on a category below.</Empty>}
+          {statuses.length === 0 && <Empty title="No budgets yet">{t('Set a monthly limit on a category below.')}</Empty>}
           {statuses.map((s) => {
             const barColor = s.level === 'over' ? 'var(--bad)' : s.level === 'warn' ? 'var(--warn)' : color(s.category.color)
             return (
@@ -123,12 +124,12 @@ export default function Budgets() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{s.category.name}</span>
-                      {s.level === 'over' && <StatusPill level="over"><XCircle size={12} /> Over budget</StatusPill>}
+                      {s.level === 'over' && <StatusPill level="over"><XCircle size={12} /> {t('Over budget')}</StatusPill>}
                       {s.level === 'warn' && <StatusPill level="warn"><AlertTriangle size={12} /> {Math.round(s.ratio * 100)}% used</StatusPill>}
                     </div>
                     <div className="text-sm text-muted">
-                      <Money value={s.spent} always /> of <Money value={s.limit} noCents always />
-                      <span className="text-faint"> · {s.limit - s.spent >= 0 ? <><Money value={s.limit - s.spent} always /> left</> : <><Money value={s.spent - s.limit} always /> over</>}</span>
+                      {tr('{a} of {b}', { a: <Money value={s.spent} always />, b: <Money value={s.limit} noCents always /> })}
+                      <span className="text-faint"> · {s.limit - s.spent >= 0 ? tr('{a} left', { a: <Money value={s.limit - s.spent} always /> }) : tr('{a} over', { a: <Money value={s.spent - s.limit} always /> })}</span>
                     </div>
                   </div>
                   {editing === s.category.id ? null : (
@@ -138,7 +139,7 @@ export default function Budgets() {
                 {editing === s.category.id ? (
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <LimitEditor value={s.limit} onCancel={() => setEditing(null)} onSave={(c) => { actions.setBudget(s.category.id, c); setEditing(null) }} />
-                    <Button size="sm" variant="ghost" className="text-bad" onClick={() => { actions.setBudget(s.category.id, undefined); setEditing(null) }}>Remove budget</Button>
+                    <Button size="sm" variant="ghost" className="text-bad" onClick={() => { actions.setBudget(s.category.id, undefined); setEditing(null) }}>{t('Remove budget')}</Button>
                   </div>
                 ) : (
                   <div className="relative mt-3">
@@ -152,11 +153,11 @@ export default function Budgets() {
         </Card>
         {unbudgeted.length > 0 && (
           <div className="mt-3">
-            <div className="mb-2 text-xs font-medium text-faint">Add a budget</div>
+            <div className="mb-2 text-xs font-medium text-faint">{t('Add a budget')}</div>
             <div className="flex flex-wrap gap-2">
               {unbudgeted.map((c) =>
                 editing === c.id ? (
-                  <div key={c.id} className="flex items-center gap-2 rounded-full border border-accent bg-card py-1 pr-1 pl-3 text-sm">
+                  <div key={c.id} className="flex items-center gap-2 rounded-full border border-accent bg-card py-1 pe-1 ps-3 text-sm">
                     {c.name}
                     <LimitEditor onCancel={() => setEditing(null)} onSave={(v) => { actions.setBudget(c.id, v); setEditing(null) }} />
                   </div>
@@ -172,7 +173,7 @@ export default function Budgets() {
       </section>
 
       <section>
-        <SectionTitle action={<span className="text-sm text-muted">Next 30 days · <Money value={upcomingTotal} always className="font-semibold text-ink" /></span>}>Upcoming bills</SectionTitle>
+        <SectionTitle action={<span className="text-sm text-muted">{t('Next 30 days')} · <Money value={upcomingTotal} always className="font-semibold text-ink" /></span>}>{t('Upcoming bills')}</SectionTitle>
         <Card className="p-1.5">
           {upcoming.length === 0 ? (
             <Empty title="Nothing due in the next 30 days" />
@@ -183,19 +184,19 @@ export default function Budgets() {
               const short = coverage[i]
               return (
                 <div key={u.r.id + u.date} className="flex items-center gap-3 rounded-xl px-2.5 py-2.5">
-                  <div className={cx('flex w-12 shrink-0 flex-col items-center rounded-xl py-1', days <= 3 ? 'bg-warn-soft text-warn' : 'bg-elev')}>
-                    <span className="text-[10px] font-semibold uppercase">{format(parseISO(u.date), 'MMM')}</span>
+                  <div className={cx('flex w-12 shrink-0 flex-col items-center rounded-xl py-1 rtl:w-16', days <= 3 ? 'bg-warn-soft text-warn' : 'bg-elev')}>
+                    <span className="text-[10px] leading-tight font-semibold whitespace-nowrap uppercase">{format(parseISO(u.date), 'MMM')}</span>
                     <span className="num text-lg leading-tight font-bold">{format(parseISO(u.date), 'd')}</span>
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-medium">{u.r.name}</div>
                     <div className="flex flex-wrap items-center gap-x-2 text-xs text-faint">
-                      <span>{days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`}</span>
-                      {pot && <span>· from {pot.name}</span>}
+                      <span>{days === 0 ? t('Today') : days === 1 ? t('Tomorrow') : t('In {n} days', { n: days })}</span>
+                      {pot && <span>· {t('from {name}', { name: pot.name })}</span>}
                       {short != null && (short === 0 ? (
-                        <span className="flex items-center gap-0.5 text-good"><CheckCircle2 size={12} /> Covered</span>
+                        <span className="flex items-center gap-0.5 text-good"><CheckCircle2 size={12} /> {t('Covered')}</span>
                       ) : (
-                        <span className="flex items-center gap-0.5 text-warn"><AlertTriangle size={12} /> Short {fmt(short)}</span>
+                        <span className="flex items-center gap-0.5 text-warn"><AlertTriangle size={12} /> {t('Short {amount}', { amount: fmt(short) })}</span>
                       ))}
                     </div>
                   </div>
@@ -208,9 +209,9 @@ export default function Budgets() {
       </section>
 
       <section>
-        <SectionTitle action={<Button size="sm" onClick={() => setRecForm({ open: true })}><Plus size={15} /> Add</Button>}>Recurring transactions</SectionTitle>
+        <SectionTitle action={<Button size="sm" onClick={() => setRecForm({ open: true })}><Plus size={15} /> {t('Add')}</Button>}>{t('Recurring transactions')}</SectionTitle>
         <Card className="p-1.5">
-          {data.recurring.length === 0 && <Empty title="No recurring transactions">Rent, subscriptions and gym memberships are added automatically when they’re due.</Empty>}
+          {data.recurring.length === 0 && <Empty title="No recurring transactions">{t('Rent, subscriptions and gym memberships are added automatically when they’re due.')}</Empty>}
           {[...data.recurring].sort((a, b) => Number(b.active) - Number(a.active) || a.nextDate.localeCompare(b.nextDate)).map((r) => {
             const cat = cats.get(r.categoryId)
             return (
@@ -219,7 +220,7 @@ export default function Budgets() {
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">{r.name}</div>
                   <div className="truncate text-xs text-faint">
-                    {FREQ[r.frequency]} · {r.active ? `next ${format(parseISO(r.nextDate), 'd MMM')}` : 'paused'}
+                    {t(FREQ[r.frequency])} · {r.active ? t('next {date}', { date: format(parseISO(r.nextDate), 'd MMM') }) : t('paused')}
                   </div>
                 </div>
                 <Money value={r.type === 'expense' ? -r.amount : r.amount} always sign={r.type === 'income'} className={cx('text-sm font-semibold', r.type === 'income' && 'text-good')} />

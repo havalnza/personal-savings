@@ -17,6 +17,7 @@ import type {
   WeeklyPlan,
 } from '../lib/types'
 import { SCHEMA_VERSION } from '../lib/types'
+import { t, translateName } from '../lib/i18n'
 import { iconFromLegacy } from '../lib/icons'
 import { storage } from './storage'
 import { toast } from './toast'
@@ -63,6 +64,23 @@ function withIcon<T extends Legacy>(x: T, fallback: string): T {
   return { ...rest, icon: iconFromLegacy(x.icon ?? emoji, fallback) } as T
 }
 
+/** Rename built-in records (whose names are in the dictionary) into the given language. */
+function translateData(d: AppData, to: 'en' | 'ar'): AppData {
+  const tn = <T extends { name: string }>(x: T): T => {
+    const name = translateName(x.name, to)
+    return name === x.name ? x : { ...x, name }
+  }
+  return {
+    ...d,
+    categories: d.categories.map(tn),
+    pots: d.pots.map(tn),
+    accounts: d.accounts.map((a) => ({ ...tn(a), holder: a.holder ? translateName(a.holder, to) : a.holder })),
+    incomeSources: d.incomeSources.map(tn),
+    recurring: d.recurring.map(tn),
+    settings: { ...d.settings, weekly: d.settings.weekly && { buckets: d.settings.weekly.buckets.map(tn) } },
+  }
+}
+
 const RENAMED: Record<string, string> = {
   'Rent & Housing': 'Rent',
   'Food & Dining': 'Eating out',
@@ -105,7 +123,7 @@ function runAutomations(d: AppData): { data: AppData; messages: string[] } {
   const today = todayISO()
   const messages: string[] = []
   const r = ops.processRecurring(d, today)
-  if (r.created) messages.push(`Added ${r.created} recurring transaction${r.created > 1 ? 's' : ''}`)
+  if (r.created) messages.push(t('Added {n} recurring transactions', { n: r.created }))
   const p = ops.processAutoPaydays(r.data, today)
   if (p.created.length) messages.push(`Payday recorded and distributed automatically`)
   return { data: p.data, messages }
@@ -176,17 +194,17 @@ export const actions = {
   },
   deleteTransactions(ids: ID[]) {
     const set = new Set(ids)
-    commit((d) => ({ ...d, transactions: d.transactions.filter((t) => !set.has(t.id)) }), `${ids.length} transactions deleted`)
+    commit((d) => ({ ...d, transactions: d.transactions.filter((t) => !set.has(t.id)) }), t('{n} transactions deleted', { n: ids.length }))
   },
   importTransactions(txs: Transaction[]) {
-    commit((d) => ({ ...d, transactions: [...d.transactions, ...txs] }), `Imported ${txs.length} transactions`)
+    commit((d) => ({ ...d, transactions: [...d.transactions, ...txs] }), t('Imported {n} transactions', { n: txs.length }))
   },
 
   // Pots
   savePot(pot: Pot) {
     const isNew = !useStore.getState().data.pots.some((p) => p.id === pot.id)
     commit((d) => ({ ...d, pots: upsert(d.pots, pot) }), isNew ? undefined : 'Pot updated')
-    if (isNew) toast(`${pot.icon} ${pot.name} created`)
+    if (isNew) toast(t('{name} created', { name: pot.name }))
   },
   deletePot(id: ID) {
     commit(
@@ -295,18 +313,25 @@ export const actions = {
   },
 
   // Data management
+  /** Switch the app language; built-in names (categories, pots...) are renamed to match. */
+  setLanguage(language: 'en' | 'ar') {
+    commit((d) => {
+      const locale = language === 'ar' ? 'ar-IQ-u-nu-latn' : d.settings.locale.startsWith('ar') ? 'en-US' : d.settings.locale
+      return translateData({ ...d, settings: { ...d.settings, language, locale } }, language)
+    })
+  },
   clearAll() {
     commit((d) => {
       const fresh = emptyData(d.settings.currency, d.settings.locale)
-      return { ...fresh, settings: { ...fresh.settings, theme: d.settings.theme } }
-    }, 'All data cleared')
+      return translateData({ ...fresh, settings: { ...fresh.settings, theme: d.settings.theme, language: d.settings.language } }, d.settings.language ?? 'en')
+    }, t('All data cleared'))
   },
   /** Sample data is generated in the currently selected currency (amounts scaled to fit it). */
   loadSample() {
     commit((d) => {
       const sample = sampleData(new Date(), d.settings.currency, d.settings.locale)
-      return { ...sample, settings: { ...sample.settings, theme: d.settings.theme } }
-    }, 'Sample data loaded')
+      return translateData({ ...sample, settings: { ...sample.settings, theme: d.settings.theme, language: d.settings.language } }, d.settings.language ?? 'en')
+    }, t('Sample data loaded'))
   },
   replaceAll(data: AppData) {
     commit(() => migrate(data), 'Backup restored')

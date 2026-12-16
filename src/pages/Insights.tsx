@@ -8,6 +8,7 @@ import { currentMonthKey, monthKeyOffset, monthLabel } from '../lib/dates'
 import { monthTotals, monthlySeries, spendingByCategory, topMerchants } from '../lib/ledger'
 import { OTHER_COLOR, PALETTE, isPaletteColor } from '../lib/palette'
 import { useColor, useData, useIsDark, useMoney, useSettings } from '../store/hooks'
+import { t, tr } from '../lib/i18n'
 
 function ChartTip({ active, payload, label, fmt, hide, pct }: { active?: boolean; payload?: { name?: string; value?: number; color?: string; payload?: Record<string, unknown> }[]; label?: string; fmt: (c: number) => string; hide: boolean; pct?: boolean }) {
   if (!active || !payload?.length) return null
@@ -18,7 +19,7 @@ function ChartTip({ active, payload, label, fmt, hide, pct }: { active?: boolean
         <div key={p.name} className="flex items-center gap-2">
           <span className="size-2.5 rounded-full" style={{ background: p.color }} />
           <span className="text-muted">{p.name}</span>
-          <span className="num ml-auto pl-3 font-semibold">{p.value == null ? '—' : pct ? `${Math.round(p.value)}%` : hide ? '••••' : fmt(Math.round(p.value * 100))}</span>
+          <span className="num ms-auto ps-3 font-semibold">{p.value == null ? '—' : pct ? `${Math.round(p.value)}%` : hide ? '••••' : fmt(Math.round(p.value * 100))}</span>
         </div>
       ))}
     </div>
@@ -55,7 +56,7 @@ export default function Insights() {
         shown.push({ key: id, name: c.name, icon: c.icon, color: color(c.color), value: v })
       } else other += v
     }
-    if (other > 0) shown.push({ key: 'other', name: 'Other', icon: 'other', color: otherColor, value: other })
+    if (other > 0) shown.push({ key: 'other', name: t('Other'), icon: 'other', color: otherColor, value: other })
 
     // Month-over-month: for the current month compare against the same point last month
     const prevKey = monthKeyOffset(month, -1)
@@ -99,38 +100,38 @@ export default function Insights() {
       <PageHeader title="Reports" />
 
       <div className="flex items-center justify-between">
-        <IconButton label="Previous month" onClick={() => setMonth((m) => monthKeyOffset(m, -1))}><ChevronLeft size={20} /></IconButton>
+        <IconButton label="Previous month" onClick={() => setMonth((m) => monthKeyOffset(m, -1))}><ChevronLeft size={20} className="rtl:-scale-x-100" /></IconButton>
         <div className="text-center">
           <div className="text-lg font-semibold">{monthLabel(month, 'long')}</div>
-          {isCurrent && <div className="text-xs text-faint">Month to date</div>}
+          {isCurrent && <div className="text-xs text-faint">{t('Month to date')}</div>}
         </div>
-        <IconButton label="Next month" onClick={() => setMonth((m) => monthKeyOffset(m, 1))} disabled={isCurrent} className="disabled:opacity-30"><ChevronRight size={20} /></IconButton>
+        <IconButton label="Next month" onClick={() => setMonth((m) => monthKeyOffset(m, 1))} disabled={isCurrent} className="disabled:opacity-30"><ChevronRight size={20} className="rtl:-scale-x-100" /></IconButton>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <Card className="p-4">
-          <div className="text-xs text-muted">Spent</div>
-          <Money value={view.totals.expense} noCents className="block text-[clamp(15px,4.4vw,20px)] font-bold whitespace-nowrap" />
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+        <Card className="col-span-2 p-4 sm:col-span-1">
+          <div className="text-xs text-muted">{t('Spent')}</div>
+          <Money value={view.totals.expense} noCents className="block text-[clamp(17px,5vw,20px)] font-bold whitespace-nowrap" />
           {totalChange != null && (
             <div className={cx('mt-0.5 flex items-center gap-1 text-xs', totalChange > 0 ? 'text-bad' : 'text-good')}>
               {totalChange > 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
-              {Math.abs(Math.round(totalChange * 100))}% vs last month
+              {t('{n}% vs last month', { n: Math.abs(Math.round(totalChange * 100)) })}
             </div>
           )}
         </Card>
         <Card className="p-4">
-          <div className="text-xs text-muted">Income</div>
-          <Money value={view.totals.income} noCents className="block text-[clamp(15px,4.4vw,20px)] font-bold whitespace-nowrap" />
+          <div className="text-xs text-muted">{t('Income')}</div>
+          <Money value={view.totals.income} noCents className="block text-[clamp(17px,5vw,20px)] font-bold whitespace-nowrap" />
         </Card>
         <Card className="p-4">
-          <div className="text-xs text-muted">Saved</div>
-          <Money value={saved} noCents className={cx('block text-[clamp(15px,4.4vw,20px)] font-bold whitespace-nowrap', saved < 0 && 'text-bad')} />
+          <div className="text-xs text-muted">{t('Saved')}</div>
+          <Money value={saved} noCents className={cx('block text-[clamp(17px,5vw,20px)] font-bold whitespace-nowrap', saved < 0 && 'text-bad')} />
         </Card>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card className="p-5">
-          <SectionTitle>Where your money went</SectionTitle>
+          <SectionTitle>{t('Where your money went')}</SectionTitle>
           {view.byCat.length === 0 ? (
             <Empty title="No spending this month" />
           ) : (
@@ -143,11 +144,11 @@ export default function Insights() {
                     <Link to={`/transactions?category=${id}`} className="block rounded-lg hover:bg-elev">
                       <div className="flex items-center gap-2.5 text-sm">
                         <IconBadge icon={c?.icon} color={col} size={28} />
-                        <span className="min-w-0 flex-1 truncate font-medium">{c?.name ?? 'Other'}</span>
+                        <span className="min-w-0 flex-1 truncate font-medium">{c?.name ?? t('Other')}</span>
                         <span className="num text-xs text-faint">{Math.round((v / view.totals.expense) * 100)}%</span>
                         <Money value={v} noCents className="shrink-0 font-semibold whitespace-nowrap" />
                       </div>
-                      <div className="mt-1.5 ml-[38px] h-2 overflow-hidden rounded-full bg-elev">
+                      <div className="mt-1.5 ms-[38px] h-2 overflow-hidden rounded-full bg-elev">
                         <div className="anim-grow h-full rounded-full" style={{ width: `${(v / view.byCat[0][1]) * 100}%`, background: col }} />
                       </div>
                     </Link>
@@ -159,9 +160,9 @@ export default function Insights() {
         </Card>
 
         <Card className="p-5">
-          <SectionTitle>Compared with last month</SectionTitle>
+          <SectionTitle>{t('Compared with last month')}</SectionTitle>
           {view.changes.length === 0 ? (
-            <p className="text-sm text-muted">No big changes in your spending versus {monthLabel(monthKeyOffset(month, -1), 'long')}.</p>
+            <p className="text-sm text-muted">{t('No big changes in your spending versus {month}.', { month: monthLabel(monthKeyOffset(month, -1), 'long') })}</p>
           ) : (
             <ul className="space-y-3">
               {view.changes.map((c) => {
@@ -173,19 +174,19 @@ export default function Insights() {
                     <div className="min-w-0 flex-1 text-sm">
                       <div>
                         {c.pct == null ? (
-                          <>New this month: <Money value={c.cur} className="font-semibold" /> on <b>{cat?.name}</b></>
+                          tr('New this month: {a} on {name}', { a: <Money value={c.cur} className="font-semibold" />, name: <b>{cat?.name}</b> })
                         ) : (
-                          <>
-                            You spent <b className={up ? 'text-bad' : 'text-good'}>{Math.abs(Math.round(c.pct * 100))}% {up ? 'more' : 'less'}</b> on <b>{cat?.name}</b> than last month
-                          </>
+                          tr(up ? 'You spent {p} more on {name} than last month' : 'You spent {p} less on {name} than last month', {
+                            p: <b className={up ? 'text-bad' : 'text-good'}>{Math.abs(Math.round(c.pct * 100))}%</b>,
+                            name: <b>{cat?.name}</b>,
+                          })
                         )}
                       </div>
                       <div className="text-xs text-faint">
-                        <Money value={c.cur} /> vs <Money value={c.prev} />
-                        {isCurrent ? ' at this point last month' : ''}
+                        {tr(isCurrent ? '{a} vs {b} at this point last month' : '{a} vs {b}', { a: <Money value={c.cur} />, b: <Money value={c.prev} /> })}
                       </div>
                     </div>
-                    {up ? <TrendingUp size={18} className="shrink-0 text-bad" aria-label="Up" /> : <TrendingDown size={18} className="shrink-0 text-good" aria-label="Down" />}
+                    {up ? <TrendingUp size={18} className="shrink-0 text-bad" aria-label={t('Up')} /> : <TrendingDown size={18} className="shrink-0 text-good" aria-label={t('Down')} />}
                   </li>
                 )
               })}
@@ -196,7 +197,7 @@ export default function Insights() {
 
       <Card className="p-5">
         <SectionTitle action={<Segmented size="sm" value={range} onChange={setRange} options={[{ value: '6', label: '6 months' }, { value: '12', label: '12 months' }]} />}>
-          Money in and out
+          {t('Money in and out')}
         </SectionTitle>
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
@@ -206,21 +207,21 @@ export default function Insights() {
               <YAxis tickFormatter={money} width={hideBalance ? 8 : 76} {...axis} />
               <Tooltip content={<ChartTip fmt={fmt} hide={hideBalance} />} cursor={{ stroke: 'var(--line)' }} />
               <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: 'var(--muted)' }} />
-              <Line type="monotone" dataKey="Income" stroke={series1} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: 'var(--card)' }} activeDot={{ r: 5 }} />
-              <Line type="monotone" dataKey="Spending" stroke={series2} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: 'var(--card)' }} activeDot={{ r: 5 }} />
+              <Line type="monotone" dataKey="Income" name={t('Income')} stroke={series1} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: 'var(--card)' }} activeDot={{ r: 5 }} />
+              <Line type="monotone" dataKey="Spending" name={t('Spending')} stroke={series2} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: 'var(--card)' }} activeDot={{ r: 5 }} />
             </LineChart>
           </ResponsiveContainer>
         </div>
-        <p className="mt-2 text-xs text-faint">{monthLabel(currentMonthKey(), 'long')} is month to date, so it will look low until payday.</p>
+        <p className="mt-2 text-xs text-faint">{t('{month} is month to date, so it will look low until payday.', { month: monthLabel(currentMonthKey(), 'long') })}</p>
       </Card>
 
       {!showMore ? (
-        <Button className="w-full" onClick={() => setShowMore(true)}>Show more reports</Button>
+        <Button className="w-full" onClick={() => setShowMore(true)}>{t('Show more reports')}</Button>
       ) : (
       <>
       <div className="grid gap-5 lg:grid-cols-2">
         <Card className="p-5">
-          <SectionTitle>Total money over time</SectionTitle>
+          <SectionTitle>{t('Total money over time')}</SectionTitle>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={trend} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
@@ -234,7 +235,7 @@ export default function Insights() {
                 <XAxis dataKey="key" tickFormatter={(k) => monthLabel(k)} {...axis} />
                 <YAxis tickFormatter={money} width={hideBalance ? 8 : 76} domain={['auto', 'auto']} {...axis} />
                 <Tooltip content={<ChartTip fmt={fmt} hide={hideBalance} />} cursor={{ stroke: 'var(--line)' }} />
-                <Area type="monotone" dataKey="Net worth" stroke={series1} strokeWidth={2} fill="url(#nw)" dot={{ r: 3, strokeWidth: 2, fill: 'var(--card)' }} />
+                <Area type="monotone" dataKey="Net worth" name={t('Total money')} stroke={series1} strokeWidth={2} fill="url(#nw)" dot={{ r: 3, strokeWidth: 2, fill: 'var(--card)' }} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -248,7 +249,7 @@ export default function Insights() {
                 <XAxis dataKey="key" tickFormatter={(k) => monthLabel(k)} {...axis} />
                 <YAxis tickFormatter={(v) => `${v}%`} width={40} {...axis} />
                 <Tooltip content={<ChartTip fmt={fmt} hide={hideBalance} pct />} cursor={{ fill: 'var(--elev)' }} />
-                <Bar dataKey="rate" name="Savings rate" radius={[4, 4, 0, 0]} maxBarSize={36}>
+                <Bar dataKey="rate" name={t('Saved')} radius={[4, 4, 0, 0]} maxBarSize={36}>
                   {trend.map((t) => (
                     <Cell key={t.key} fill={series1} fillOpacity={t.key === month ? 1 : 0.55} />
                   ))}
@@ -256,14 +257,14 @@ export default function Insights() {
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <p className="mt-2 text-xs text-faint">Share of income left after spending. The selected month is highlighted.</p>
+          <p className="mt-2 text-xs text-faint">{t('Share of income left after spending. The selected month is highlighted.')}</p>
         </Card>
       </div>
 
       <Card className="p-5">
-        <SectionTitle>Top places you spend {isCurrent ? <span className="font-normal text-faint">· last 3 months</span> : null}</SectionTitle>
+        <SectionTitle>{t('Top places you spend')} {isCurrent ? <span className="font-normal text-faint">· {t('last 3 months')}</span> : null}</SectionTitle>
         {merchants.length === 0 ? (
-          <p className="text-sm text-muted">No merchants recorded.</p>
+          <p className="text-sm text-muted">{t('No merchants recorded.')}</p>
         ) : (
           <ul className="space-y-3">
             {merchants.map((m, i) => {
@@ -278,7 +279,7 @@ export default function Insights() {
                       <Money value={m.total} className="font-semibold" />
                     </div>
                     <ProgressBar value={m.total / merchantMax} color={series1} className="mt-1 h-1.5" />
-                    <div className="mt-0.5 text-xs text-faint">{m.count} visit{m.count > 1 ? 's' : ''}</div>
+                    <div className="mt-0.5 text-xs text-faint">{t(m.count > 1 ? '{n} visits' : '1 visit', { n: m.count })}</div>
                   </div>
                 </li>
               )

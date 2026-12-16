@@ -3,6 +3,7 @@ import type { Account, Category, Pot, Transaction } from '../lib/types'
 import { useUI } from '../store/ui'
 import { IconBadge, Money, cx } from './ui'
 import { useColor } from '../store/hooks'
+import { isRTL, t } from '../lib/i18n'
 
 export function TransactionRow({
   tx,
@@ -22,10 +23,10 @@ export function TransactionRow({
   const cat = tx.categoryId ? cats.get(tx.categoryId) : undefined
   const title =
     tx.type === 'transfer'
-      ? `${accounts.get(tx.accountId)?.name ?? 'Account'} → ${accounts.get(tx.toAccountId ?? '')?.name ?? 'Account'}`
-      : tx.merchant || cat?.name || 'Transaction'
+      ? `${accounts.get(tx.accountId)?.name ?? t('Account')}${isRTL() ? ' ← ' : ' → '}${accounts.get(tx.toAccountId ?? '')?.name ?? t('Account')}`
+      : tx.merchant || cat?.name || t('Transaction')
   const holderAcc = tx.type !== 'transfer' ? accounts.get(tx.accountId) : undefined
-  const sub = [tx.type === 'transfer' ? tx.note || 'Between accounts' : cat?.name, holderAcc?.holder ? holderAcc.name : undefined, showDate].filter(Boolean).join(' · ')
+  const sub = [tx.type === 'transfer' ? tx.note || t('Between accounts') : cat?.name, holderAcc?.holder ? holderAcc.name : undefined, showDate].filter(Boolean).join(' · ')
   const value = tx.type === 'expense' ? -tx.amount : tx.amount
 
   return (
@@ -44,8 +45,8 @@ export function TransactionRow({
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5 truncate text-[15px] font-medium">
           <span className="truncate">{title}</span>
-          {tx.recurringId && <Repeat size={12} className="shrink-0 text-faint" aria-label="Recurring" />}
-          {tx.receipt && <Paperclip size={12} className="shrink-0 text-faint" aria-label="Has receipt" />}
+          {tx.recurringId && <Repeat size={12} className="shrink-0 text-faint" aria-label={t('Recurring')} />}
+          {tx.receipt && <Paperclip size={12} className="shrink-0 text-faint" aria-label={t('Has receipt')} />}
         </div>
         <div className="truncate text-[13px] text-faint">{sub}</div>
       </div>

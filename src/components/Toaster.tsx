@@ -1,5 +1,6 @@
 import { useToasts } from '../store/toast'
 import { cx } from './ui'
+import { t as tr } from '../lib/i18n'
 
 export function Toaster() {
   const { toasts, dismiss } = useToasts()
@@ -13,7 +14,7 @@ export function Toaster() {
             t.tone === 'error' ? 'bg-bad text-white' : 'bg-[#1b1e27] text-white dark:bg-[#eef0f6] dark:text-[#12141c]',
           )}
         >
-          <span>{t.message}</span>
+          <span>{tr(t.message)}</span>
           {t.action && (
             <button
               className="cursor-pointer rounded-lg px-2 py-1 font-semibold text-[#a9a4ff] hover:bg-white/10 dark:text-[#4f46e5] dark:hover:bg-black/5"
@@ -22,7 +23,7 @@ export function Toaster() {
                 dismiss(t.id)
               }}
             >
-              {t.action.label}
+              {tr(t.action.label)}
             </button>
           )}
         </div>

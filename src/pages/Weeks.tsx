@@ -11,6 +11,7 @@ import type { Account, Category, Pot, WeeklyBucket } from '../lib/types'
 import { weeklyReport, type WeekReport } from '../lib/weeks'
 import { useData } from '../store/hooks'
 import { actions } from '../store/store'
+import { t, tr } from '../lib/i18n'
 
 type Maps = { cats: Map<string, Category>; pots: Map<string, Pot>; accounts: Map<string, Account> }
 
@@ -39,26 +40,26 @@ export default function Weeks() {
       <PageHeader
         title="Weekly plan"
         subtitle="Your month in 4 weeks, with the same money for each week"
-        actions={<Button size="sm" onClick={() => setEditing(true)}><Pencil size={15} /> Edit plan</Button>}
+        actions={<Button size="sm" onClick={() => setEditing(true)}><Pencil size={15} /> {t('Edit plan')}</Button>}
       />
 
       <div className="mb-4 flex items-center justify-between">
-        <IconButton label="Previous month" onClick={() => setKey(monthKeyOffset(key, -1))}><ChevronLeft size={20} /></IconButton>
+        <IconButton label="Previous month" onClick={() => setKey(monthKeyOffset(key, -1))}><ChevronLeft size={20} className="rtl:-scale-x-100" /></IconButton>
         <div className="text-center">
           <div className="font-semibold">{monthLabel(key, 'long')}</div>
           {buckets.length > 0 && (
             <div className="text-xs text-muted">
-              Spent <Money value={monthSpent} /> of <Money value={monthPlan} />
+              {tr('Spent {a} of {b}', { a: <Money value={monthSpent} />, b: <Money value={monthPlan} /> })}
             </div>
           )}
         </div>
-        <IconButton label="Next month" onClick={() => setKey(monthKeyOffset(key, 1))}><ChevronRight size={20} /></IconButton>
+        <IconButton label="Next month" onClick={() => setKey(monthKeyOffset(key, 1))}><ChevronRight size={20} className="rtl:-scale-x-100" /></IconButton>
       </div>
 
       {buckets.length === 0 ? (
         <Card>
-          <Empty title="No weekly plan yet" action={<Button variant="primary" onClick={() => setEditing(true)}><Plus size={16} /> Make a plan</Button>}>
-            Choose how much you want to spend each week, for example personal cash and car gas.
+          <Empty title="No weekly plan yet" action={<Button variant="primary" onClick={() => setEditing(true)}><Plus size={16} /> {t('Make a plan')}</Button>}>
+            {t('Choose how much you want to spend each week, for example personal cash and car gas.')}
           </Empty>
         </Card>
       ) : (
@@ -80,18 +81,18 @@ function WeekCard({ week, now, past, maps }: { week: WeekReport; now: boolean; p
     <Card className={cx('p-5', now && 'border-accent ring-1 ring-accent')}>
       <div className="mb-4 flex items-center justify-between gap-2">
         <div>
-          <div className="font-semibold">Week {week.index + 1}</div>
+          <div className="font-semibold">{t('Week {n}', { n: week.index + 1 })}</div>
           <div className="text-xs text-muted">
             {range(week)}
-            {week.days !== 7 && ` (${week.days} days)`}
+            {week.days !== 7 && ` (${t('{n} days', { n: week.days })})`}
           </div>
         </div>
         {now ? (
-          <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-white dark:text-[#0b0d12]">This week</span>
+          <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-white dark:text-[#0b0d12]">{t('This week')}</span>
         ) : past ? (
-          <span className="text-xs text-faint">Finished</span>
+          <span className="text-xs text-faint">{t('Finished')}</span>
         ) : (
-          <span className="text-xs text-faint">Coming up</span>
+          <span className="text-xs text-faint">{t('Coming up')}</span>
         )}
       </div>
 
@@ -101,10 +102,10 @@ function WeekCard({ week, now, past, maps }: { week: WeekReport; now: boolean; p
         <div className="mt-4 flex items-start gap-2 rounded-xl bg-elev px-3 py-2 text-xs text-muted">
           <Users size={14} className="mt-0.5 shrink-0" />
           <span>
-            Paid with family cards:{' '}
+            {t('Paid with family cards:')}{' '}
             {week.byOthers.map((o, i) => (
               <span key={o.holder}>
-                {i > 0 && ', '}
+                {i > 0 && t(', ')}
                 {o.holder} <Money value={o.amount} className="font-medium text-ink" />
               </span>
             ))}
@@ -115,7 +116,7 @@ function WeekCard({ week, now, past, maps }: { week: WeekReport; now: boolean; p
       {week.transactions.length > 0 && (
         <>
           <button type="button" onClick={() => setOpen((v) => !v)} className="mt-3 flex w-full cursor-pointer items-center justify-center gap-1 py-1 text-sm font-medium text-accent" aria-expanded={open}>
-            {open ? 'Hide' : 'Show'} {week.transactions.length} expense{week.transactions.length > 1 ? 's' : ''}
+            {t(open ? 'Hide {n} expenses' : 'Show {n} expenses', { n: week.transactions.length })}
             <ChevronDown size={16} className={cx('transition', open && 'rotate-180')} />
           </button>
           {open && (
@@ -158,10 +159,10 @@ function PlanForm({ open, onClose }: { open: boolean; onClose: () => void }) {
   const save = () => {
     const buckets: WeeklyBucket[] = []
     for (const r of rows) {
-      if (!r.name.trim()) return setError('Give every line a name')
+      if (!r.name.trim()) return setError(t('Give every line a name'))
       const amount = parseMoney(r.amount)
-      if (amount == null || amount < 0) return setError(`Enter a weekly amount for ${r.name}`)
-      if (r.categoryIds.length === 0) return setError(`Pick at least one category for ${r.name}`)
+      if (amount == null || amount < 0) return setError(t('Enter a weekly amount for {name}', { name: r.name }))
+      if (r.categoryIds.length === 0) return setError(t('Pick at least one category for {name}', { name: r.name }))
       buckets.push({ id: r.id, name: r.name.trim(), icon: r.icon, color: r.color, amount, categoryIds: r.categoryIds })
     }
     actions.saveWeeklyPlan({ buckets })
@@ -175,13 +176,13 @@ function PlanForm({ open, onClose }: { open: boolean; onClose: () => void }) {
       title="Edit weekly plan"
       footer={
         <div>
-          {error && <p className="mb-2 text-sm font-medium text-bad">{error}</p>}
-          <Button variant="primary" size="lg" className="w-full" onClick={save}>Save plan</Button>
+          {error && <p className="mb-2 text-sm font-medium text-bad">{t(error)}</p>}
+          <Button variant="primary" size="lg" className="w-full" onClick={save}>{t('Save plan')}</Button>
         </div>
       }
     >
       <div className="space-y-4">
-        <p className="text-sm text-muted">Each line gets this much every week. Expenses in the categories you pick count towards it.</p>
+        <p className="text-sm text-muted">{t('Each line gets this much every week. Expenses in the categories you pick count towards it.')}</p>
         {rows.map((r) => {
           const usedElsewhere = new Set(rows.filter((x) => x.id !== r.id).flatMap((x) => x.categoryIds))
           return (
@@ -193,12 +194,12 @@ function PlanForm({ open, onClose }: { open: boolean; onClose: () => void }) {
                 <Field label="Each week">
                   <Input inputMode="decimal" value={r.amount} placeholder="30,000" onChange={(e) => update(r.id, { amount: e.target.value })} />
                 </Field>
-                <IconButton label={`Remove ${r.name || 'line'}`} className="mb-1 hover:text-bad" onClick={() => setRows((x) => x.filter((y) => y.id !== r.id))}>
+                <IconButton label={t('Remove')} className="mb-1 hover:text-bad" onClick={() => setRows((x) => x.filter((y) => y.id !== r.id))}>
                   <Trash2 size={16} />
                 </IconButton>
               </div>
               <div>
-                <div className="mb-2 text-[13px] font-medium text-muted">Counts these categories</div>
+                <div className="mb-2 text-[13px] font-medium text-muted">{t('Counts these categories')}</div>
                 <div className="flex flex-wrap gap-1.5">
                   {cats.map((c) => {
                     const on = r.categoryIds.includes(c.id)
@@ -208,7 +209,7 @@ function PlanForm({ open, onClose }: { open: boolean; onClose: () => void }) {
                         key={c.id}
                         type="button"
                         disabled={taken}
-                        title={taken ? 'Already in another line' : undefined}
+                        title={taken ? t('Already in another line') : undefined}
                         onClick={() => update(r.id, { categoryIds: on ? r.categoryIds.filter((x) => x !== c.id) : [...r.categoryIds, c.id] })}
                         className={cx(
                           'cursor-pointer rounded-full border px-3 py-1 text-xs transition disabled:cursor-not-allowed disabled:opacity-40',
@@ -224,7 +225,7 @@ function PlanForm({ open, onClose }: { open: boolean; onClose: () => void }) {
             </div>
           )
         })}
-        <Button className="w-full" onClick={add}><Plus size={16} /> Add a line</Button>
+        <Button className="w-full" onClick={add}><Plus size={16} /> {t('Add a line')}</Button>
       </div>
     </Sheet>
   )

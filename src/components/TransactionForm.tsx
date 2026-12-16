@@ -12,6 +12,7 @@ import { actions } from '../store/store'
 import { toast } from '../store/toast'
 import { useUI } from '../store/ui'
 import { Button, Field, IconBadge, Input, Segmented, Select, Sheet, Textarea, Toggle, cx } from './ui'
+import { t } from '../lib/i18n'
 
 function AccountIcon({ icon }: { icon: string }) {
   const I = iconFor(icon)
@@ -180,7 +181,7 @@ export function TransactionForm() {
       const p = (n: number) => String(n).padStart(2, '0')
       recurring = {
         id: rid,
-        name: tx.merchant || data.categories.find((c) => c.id === tx.categoryId)?.name || 'Recurring',
+        name: tx.merchant || data.categories.find((c) => c.id === tx.categoryId)?.name || t('Recurring'),
         type: f.type as 'expense' | 'income',
         amount,
         categoryId: tx.categoryId!,
@@ -226,11 +227,11 @@ export function TransactionForm() {
         <div className="flex gap-2">
           {editing && (
             <Button variant="ghost" className="text-bad" onClick={remove} aria-label="Delete transaction">
-              <Trash2 size={16} /> Delete
+              <Trash2 size={16} /> {t('Delete')}
             </Button>
           )}
           <Button variant="primary" size="lg" className="flex-1" onClick={save}>
-            Save
+            {t('Save')}
           </Button>
         </div>
       }
@@ -238,7 +239,7 @@ export function TransactionForm() {
       <div className="space-y-5">
         {editing?.paydayId && (
           <p className="rounded-xl bg-accent-soft px-3 py-2 text-xs text-accent-ink">
-            This income came from a payday and was split into pots. Deleting it also removes that split.
+            {t('This income came from a payday and was split into pots. Deleting it also removes that split.')}
           </p>
         )}
         {!editing?.paydayId && f.type !== 'transfer' && (
@@ -271,12 +272,12 @@ export function TransactionForm() {
               className={cx('num max-w-full bg-transparent text-center text-5xl font-bold tracking-tight outline-none placeholder:text-line', typeColor)}
             />
           </div>
-          {error && <p className="mt-1 text-sm font-medium text-bad">{error}</p>}
+          {error && <p className="mt-1 text-sm font-medium text-bad">{t(error)}</p>}
         </div>
 
         {f.type !== 'transfer' && (
           <div>
-            <div className="mb-2 text-[13px] font-medium text-muted">Category</div>
+            <div className="mb-2 text-[13px] font-medium text-muted">{t('Category')}</div>
             <div className="grid grid-cols-4 gap-2">
               {visibleCats.map((c) => {
                 const active = f.categoryId === c.id
@@ -305,7 +306,7 @@ export function TransactionForm() {
                   className={cx('flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line py-2.5 text-xs font-medium text-muted hover:bg-elev', selectedHidden && 'border-accent text-accent-ink')}
                 >
                   <MoreHorizontal size={22} />
-                  {showAllCats ? 'Less' : selectedHidden ? data.categories.find((c) => c.id === f.categoryId)?.name : 'More'}
+                  {showAllCats ? t('Less') : selectedHidden ? data.categories.find((c) => c.id === f.categoryId)?.name : t('More')}
                 </button>
               )}
             </div>
@@ -329,7 +330,7 @@ export function TransactionForm() {
 
         {f.type !== 'transfer' && payAccounts.length > 1 && (
           <div>
-            <div className="mb-2 text-[13px] font-medium text-muted">{f.type === 'expense' ? 'Paid with' : 'Received in'}</div>
+            <div className="mb-2 text-[13px] font-medium text-muted">{t(f.type === 'expense' ? 'Paid with' : 'Received in')}</div>
             <div className="flex flex-wrap gap-2">
               {payAccounts.map((a) => (
                 <button key={a.id} type="button" onClick={() => onAccount(a.id)} className={cx(chip(f.accountId === a.id), 'inline-flex items-center gap-1.5')}>
@@ -340,30 +341,30 @@ export function TransactionForm() {
             </div>
             {othersCard && (
               <p className="mt-2 text-xs text-muted">
-                {account!.holder}'s money: it still counts in your weekly plan, but it is not taken from your balance or pots.
+                {t("{name}'s money: it still counts in your weekly plan, but it is not taken from your balance or pots.", { name: account!.holder! })}
               </p>
             )}
           </div>
         )}
 
         <Field label="Description (optional)">
-          <Input list="merchant-list" value={f.merchant} placeholder={f.type === 'expense' ? 'e.g. Supermarket' : f.type === 'income' ? 'e.g. Salary' : ''} onChange={(e) => onMerchant(e.target.value)} />
+          <Input list="merchant-list" value={f.merchant} placeholder={f.type === 'expense' ? 'e.g. Supermarket' : f.type === 'income' ? 'e.g. Salary' : undefined} onChange={(e) => onMerchant(e.target.value)} />
           <datalist id="merchant-list">
             {[...merchants.keys()].slice(0, 200).map((m) => <option key={m} value={m} />)}
           </datalist>
         </Field>
 
         <div>
-          <div className="mb-2 text-[13px] font-medium text-muted">Date</div>
+          <div className="mb-2 text-[13px] font-medium text-muted">{t('Date')}</div>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className={chip(dateChoice === 'today')} onClick={() => set({ date: today })}>Today</button>
-            <button type="button" className={chip(dateChoice === 'yesterday')} onClick={() => set({ date: yesterday })}>Yesterday</button>
-            <Input type="date" aria-label="Pick a date" value={f.date} onChange={(e) => set({ date: e.target.value })} className={cx('h-9 w-auto rounded-full text-sm', dateChoice === 'other' && 'border-accent')} />
+            <button type="button" className={chip(dateChoice === 'today')} onClick={() => set({ date: today })}>{t('Today')}</button>
+            <button type="button" className={chip(dateChoice === 'yesterday')} onClick={() => set({ date: yesterday })}>{t('Yesterday')}</button>
+            <Input type="date" aria-label={t('Pick a date')} value={f.date} onChange={(e) => set({ date: e.target.value })} className={cx('h-9 w-auto rounded-full text-sm', dateChoice === 'other' && 'border-accent')} />
           </div>
         </div>
 
         <button type="button" onClick={() => setMore((v) => !v)} className="flex w-full cursor-pointer items-center justify-between rounded-xl bg-elev px-4 py-3 text-sm font-medium" aria-expanded={more}>
-          More options
+          {t('More options')}
           <ChevronDown size={18} className={cx('transition', more && 'rotate-180')} />
         </button>
 
@@ -372,7 +373,7 @@ export function TransactionForm() {
             {f.type !== 'transfer' && !othersCard && (
               <Field label={f.type === 'expense' ? 'Take it from pot' : 'Put it in pot'}>
                 <Select value={f.potId} onChange={(e) => set({ potId: e.target.value })}>
-                  <option value="">No pot</option>
+                  <option value="">{t('No pot')}</option>
                   {data.pots.filter((p) => !p.archived).map((p) => (
                     <option key={p.id} value={p.id}>{p.name} ({fmt(balances.get(p.id) ?? 0)})</option>
                   ))}
@@ -380,11 +381,11 @@ export function TransactionForm() {
               </Field>
             )}
             <div>
-              <div className="mb-2 text-[13px] font-medium text-muted">Payment type</div>
+              <div className="mb-2 text-[13px] font-medium text-muted">{t('Payment type')}</div>
               <div className="flex flex-wrap gap-2">
                 {PAYMENT_METHODS.map((m) => (
                   <button key={m.value} type="button" onClick={() => set({ paymentMethod: m.value })} className={chip(f.paymentMethod === m.value)}>
-                    {m.label}
+                    {t(m.label)}
                   </button>
                 ))}
               </div>
@@ -394,20 +395,20 @@ export function TransactionForm() {
             </Field>
             <div className="flex flex-wrap items-start gap-4">
               <div>
-                <div className="mb-2 text-[13px] font-medium text-muted">Receipt photo</div>
+                <div className="mb-2 text-[13px] font-medium text-muted">{t('Receipt photo')}</div>
                 {f.receipt ? (
                   <div className="relative">
                     <a href={f.receipt} target="_blank" rel="noreferrer">
                       <img src={f.receipt} alt="Receipt" className="h-24 w-20 rounded-xl border border-line object-cover" />
                     </a>
-                    <button type="button" aria-label="Remove receipt" onClick={() => set({ receipt: undefined })} className="absolute -top-2 -right-2 flex size-6 cursor-pointer items-center justify-center rounded-full bg-ink text-card">
+                    <button type="button" aria-label={t('Remove receipt')} onClick={() => set({ receipt: undefined })} className="absolute -top-2 -end-2 flex size-6 cursor-pointer items-center justify-center rounded-full bg-ink text-card">
                       <X size={14} />
                     </button>
                   </div>
                 ) : (
                   <label className="flex h-24 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line text-xs text-muted hover:bg-elev">
                     <Camera size={20} />
-                    Add
+                    {t('Add')}
                     <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => onReceipt(e.target.files?.[0])} />
                   </label>
                 )}
@@ -415,10 +416,10 @@ export function TransactionForm() {
               {!editing && f.type !== 'transfer' && (
                 <Field label="Repeat" className="min-w-40 flex-1">
                   <Select value={f.repeat} onChange={(e) => set({ repeat: e.target.value as FormState['repeat'] })}>
-                    <option value="none">Does not repeat</option>
-                    <option value="weekly">Every week</option>
-                    <option value="monthly">Every month</option>
-                    <option value="yearly">Every year</option>
+                    <option value="none">{t('Does not repeat')}</option>
+                    <option value="weekly">{t('Every week')}</option>
+                    <option value="monthly">{t('Every month')}</option>
+                    <option value="yearly">{t('Every year')}</option>
                   </Select>
                 </Field>
               )}

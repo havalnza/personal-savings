@@ -12,10 +12,11 @@ import { parseISO, todayISO } from '../lib/dates'
 import { useColor, useData, useIsDark } from '../store/hooks'
 import { actions } from '../store/store'
 import { useUI } from '../store/ui'
+import { isRTL, t, tr } from '../lib/i18n'
 
 function greeting() {
   const h = new Date().getHours()
-  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+  return t(h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening')
 }
 
 export default function Home() {
@@ -57,10 +58,18 @@ export default function Home() {
           <p className="text-sm text-muted">{format(new Date(), 'EEEE, d MMMM')}</p>
         </div>
         <div className="flex items-center gap-1">
-          <IconButton label={dark ? 'Light mode' : 'Dark mode'} onClick={() => actions.updateSettings({ theme: dark ? 'light' : 'dark' })}>
+          <button
+            type="button"
+            onClick={() => actions.setLanguage(isRTL() ? 'en' : 'ar')}
+            className="h-9 cursor-pointer rounded-xl px-2.5 text-sm font-semibold text-muted transition hover:bg-elev hover:text-ink"
+            aria-label={isRTL() ? 'English' : 'العربية'}
+          >
+            {isRTL() ? 'EN' : 'ع'}
+          </button>
+          <IconButton label={t(dark ? 'Light mode' : 'Dark mode')} onClick={() => actions.updateSettings({ theme: dark ? 'light' : 'dark' })}>
             {dark ? <Sun size={19} /> : <Moon size={19} />}
           </IconButton>
-          <Link to="/settings" className="lg:hidden" aria-label="Settings">
+          <Link to="/settings" className="lg:hidden" aria-label={t('Settings')}>
             <IconButton label="Settings"><Settings size={19} /></IconButton>
           </Link>
         </div>
@@ -69,25 +78,25 @@ export default function Home() {
       {/* Balance */}
       <div className="rounded-3xl bg-gradient-to-br from-[#4f46e5] to-[#6d4ce6] p-5 text-white shadow-lg shadow-indigo-500/20 sm:p-6">
         <div className="flex items-center justify-between">
-          <span className="text-sm text-white/80">Total balance</span>
+          <span className="text-sm text-white/80">{t('Total balance')}</span>
           <button
             onClick={() => actions.updateSettings({ hideBalance: !hideBalance })}
             className="flex cursor-pointer items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium transition hover:bg-white/25"
             aria-pressed={hideBalance}
           >
             {hideBalance ? <Eye size={14} /> : <EyeOff size={14} />}
-            {hideBalance ? 'Show' : 'Hide'}
+            {t(hideBalance ? 'Show' : 'Hide')}
           </button>
         </div>
         <Money value={stats.balance} className="mt-1 block text-[clamp(30px,9vw,44px)] leading-tight font-bold tracking-tight" />
         <div className="mt-4 rounded-2xl bg-white/12 px-4 py-3">
-          <div className="text-xs text-white/75">You can spend</div>
+          <div className="text-xs text-white/75">{t('You can spend')}</div>
           <Money value={stats.canSpend} className="block text-xl font-semibold" />
-          <div className="text-xs text-white/65">Your balance minus the money kept in bills and savings pots</div>
+          <div className="text-xs text-white/65">{t('Your balance minus the money kept in bills and savings pots')}</div>
         </div>
         {stats.payday && (
           <div className="mt-3 text-sm text-white/85">
-            {stats.payday.days === 0 ? 'Payday is today' : `Payday in ${stats.payday.days} day${stats.payday.days === 1 ? '' : 's'}`} · {format(new Date(stats.payday.date + 'T00:00:00'), 'd MMMM')}
+            {stats.payday.days === 0 ? t('Payday is today') : stats.payday.days === 1 ? t('Payday is tomorrow') : t('Payday in {n} days', { n: stats.payday.days })} · {format(new Date(stats.payday.date + 'T00:00:00'), 'd MMMM')}
           </div>
         )}
       </div>
@@ -107,7 +116,7 @@ export default function Home() {
             <span className="flex size-10 items-center justify-center rounded-full bg-accent-soft text-accent-ink">
               <a.icon size={20} />
             </span>
-            {a.label}
+            {t(a.label)}
           </button>
         ))}
       </div>
@@ -117,12 +126,12 @@ export default function Home() {
         <Card className="p-5">
           <div className="mb-4 flex items-baseline justify-between gap-3">
             <div>
-              <h2 className="font-semibold">This week</h2>
+              <h2 className="font-semibold">{t('This week')}</h2>
               <p className="text-xs text-muted">
-                Week {stats.week.index + 1} · {format(parseISO(stats.week.start), 'd')} – {format(parseISO(stats.week.end), 'd MMM')}
+                {t('Week {n}', { n: stats.week.index + 1 })} · {format(parseISO(stats.week.start), 'd')} – {format(parseISO(stats.week.end), 'd MMM')}
               </p>
             </div>
-            <Link to="/weeks" className="text-sm font-medium text-accent">All 4 weeks</Link>
+            <Link to="/weeks" className="text-sm font-medium text-accent">{t('All 4 weeks')}</Link>
           </div>
           <WeekLines lines={stats.week.lines} compact />
         </Card>
@@ -131,24 +140,24 @@ export default function Home() {
       {/* This month */}
       <Card className="p-5">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="font-semibold">This month</h2>
-          <Link to="/insights" className="text-sm font-medium text-accent">Reports</Link>
+          <h2 className="font-semibold">{t('This month')}</h2>
+          <Link to="/insights" className="text-sm font-medium text-accent">{t('Reports')}</Link>
         </div>
         <p className="mt-2 text-sm text-muted">
-          You spent <Money value={stats.month.expense} noCents className="font-semibold text-ink" /> of your <Money value={monthlyBudget} noCents /> budget
+          {tr('You spent {a} of your {b} budget', { a: <Money value={stats.month.expense} noCents className="font-semibold text-ink" />, b: <Money value={monthlyBudget} noCents /> })}
         </p>
         <ProgressBar value={used} className="mt-2 h-2.5" color={used >= 1 ? 'var(--bad)' : used >= 0.8 ? 'var(--warn)' : 'var(--accent)'} />
         <div className="mt-2 flex justify-between text-xs text-faint">
-          <span>Income <Money value={stats.month.income} noCents /></span>
+          <span>{t('Income')} <Money value={stats.month.income} noCents /></span>
           <span>
-            {monthlyBudget >= stats.month.expense ? <><Money value={monthlyBudget - stats.month.expense} noCents /> left</> : <span className="text-bad">Over by <Money value={stats.month.expense - monthlyBudget} noCents /></span>}
+            {monthlyBudget >= stats.month.expense ? tr('{a} left', { a: <Money value={monthlyBudget - stats.month.expense} noCents /> }) : <span className="text-bad">{t('Over by')} <Money value={stats.month.expense - monthlyBudget} noCents /></span>}
           </span>
         </div>
         {stats.over.length > 0 && (
           <Link to="/budgets" className="mt-3 flex items-center gap-2 rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad">
             <AlertTriangle size={16} className="shrink-0" />
-            <span className="flex-1">Over budget: {stats.over.map((o) => o.category.name).join(', ')}</span>
-            <ChevronRight size={16} />
+            <span className="flex-1">{t('Over budget: {list}', { list: stats.over.map((o) => o.category.name).join('، ') })}</span>
+            <ChevronRight size={16} className="rtl:-scale-x-100" />
           </Link>
         )}
       </Card>
@@ -156,8 +165,8 @@ export default function Home() {
       {/* Pots */}
       <Card className="p-2">
         <div className="flex items-baseline justify-between px-3 pt-3 pb-1">
-          <h2 className="font-semibold">Pots</h2>
-          <Link to="/pots" className="text-sm font-medium text-accent">See all</Link>
+          <h2 className="font-semibold">{t('Pots')}</h2>
+          <Link to="/pots" className="text-sm font-medium text-accent">{t('See all')}</Link>
         </div>
         {pots.slice(0, 5).map((p) => {
           const bal = stats.pots.get(p.id) ?? 0
@@ -175,20 +184,20 @@ export default function Home() {
             </Link>
           )
         })}
-        {pots.length > 5 && <Link to="/pots" className="block px-3 py-2 text-center text-sm text-muted">+ {pots.length - 5} more</Link>}
+        {pots.length > 5 && <Link to="/pots" className="block px-3 py-2 text-center text-sm text-muted">{t('+ {n} more', { n: pots.length - 5 })}</Link>}
       </Card>
 
       {/* Recent */}
       <Card className="p-2">
         <div className="flex items-baseline justify-between px-3 pt-3 pb-1">
-          <h2 className="font-semibold">Recent</h2>
-          <Link to="/transactions" className="text-sm font-medium text-accent">See all</Link>
+          <h2 className="font-semibold">{t('Recent')}</h2>
+          <Link to="/transactions" className="text-sm font-medium text-accent">{t('See all')}</Link>
         </div>
         {stats.recent.length ? (
           stats.recent.map((t) => <TransactionRow key={t.id} tx={t} {...maps} showDate={shortDate(t.date)} />)
         ) : (
-          <Empty title="No transactions yet" action={<Button variant="primary" onClick={() => openTx()}><Plus size={16} /> Add your first</Button>}>
-            Add an expense or record a payday to get started.
+          <Empty title="No transactions yet" action={<Button variant="primary" onClick={() => openTx()}><Plus size={16} /> {t('Add your first')}</Button>}>
+            {t('Add an expense or record a payday to get started.')}
           </Empty>
         )}
       </Card>

@@ -175,6 +175,7 @@ export interface Settings {
   primaryIncomeSourceId?: ID
   onboarded?: boolean
   weekly?: WeeklyPlan
+  language?: 'en' | 'ar'
 }
 
 export interface AppData {

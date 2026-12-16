@@ -10,6 +10,7 @@ import { parseMoney } from '../lib/money'
 import type { Transaction } from '../lib/types'
 import { useData } from '../store/hooks'
 import { useUI } from '../store/ui'
+import { t } from '../lib/i18n'
 
 type Preset = 'all' | 'this' | 'last' | '3m' | 'year' | 'custom'
 
@@ -121,33 +122,33 @@ export default function Transactions() {
     <div>
       <PageHeader
         title="Transactions"
-        subtitle={`${filtered.length} transactions`}
+        subtitle={t('{n} transactions', { n: filtered.length })}
         actions={
           <>
             <Button size="sm" onClick={() => setImporting(true)}>
-              <Upload size={15} /> Import
+              <Upload size={15} /> {t('Import')}
             </Button>
             <div className={cx('relative', exportOpen && 'z-30')}>
               <Button size="sm" onClick={() => setExportOpen((v) => !v)} aria-expanded={exportOpen}>
-                <Download size={15} /> Export
+                <Download size={15} /> {t('Export')}
               </Button>
               {exportOpen && (
                 <>
                   <div className="fixed inset-0 z-10" onClick={() => setExportOpen(false)} />
-                  <div className="anim-pop absolute right-0 z-20 mt-2 w-52 rounded-xl border border-line bg-card p-1 shadow-xl">
+                  <div className="anim-pop absolute end-0 z-20 mt-2 w-52 rounded-xl border border-line bg-card p-1 shadow-xl">
                     <button onClick={exportCsv} className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-elev">
                       <FileText size={16} /> CSV (.csv)
                     </button>
                     <button onClick={exportXlsx} className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-elev">
                       <FileSpreadsheet size={16} /> Excel (.xlsx)
                     </button>
-                    <div className="px-3 pt-1 pb-2 text-[11px] text-faint">Exports the {filtered.length} transactions matching your filters.</div>
+                    <div className="px-3 pt-1 pb-2 text-[11px] text-faint">{t('Exports the {n} transactions matching your filters.', { n: filtered.length })}</div>
                   </div>
                 </>
               )}
             </div>
             <Button size="sm" variant="primary" className="hidden sm:inline-flex" onClick={() => openTx()}>
-              <Plus size={15} /> Add
+              <Plus size={15} /> {t('Add')}
             </Button>
           </>
         }
@@ -156,17 +157,17 @@ export default function Transactions() {
       <div className="sticky top-0 z-20 -mx-4 space-y-3 bg-surface/90 px-4 pt-1 pb-3 backdrop-blur sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
         <div className="flex gap-2">
           <div className="relative flex-1">
-            <Search size={17} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
-            <Input className="pl-9" placeholder="Search merchant, note or category" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search transactions" />
+            <Search size={17} className="pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-faint" />
+            <Input className="ps-9" placeholder="Search merchant, note or category" value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('Search transactions')} />
             {q && (
-              <button aria-label="Clear search" className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded-md p-1 text-faint hover:text-ink" onClick={() => setQ('')}>
+              <button aria-label={t('Clear search')} className="absolute top-1/2 end-2 -translate-y-1/2 cursor-pointer rounded-md p-1 text-faint hover:text-ink" onClick={() => setQ('')}>
                 <X size={16} />
               </button>
             )}
           </div>
           <Button className={cx('h-11', showFilters && 'border-accent text-accent-ink')} onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}>
             <Filter size={16} />
-            <span className="hidden sm:inline">Filters</span>
+            <span className="hidden sm:inline">{t('Filters')}</span>
             {activeFilters > 0 && <span className="num rounded-full bg-accent px-1.5 text-[11px] text-white dark:text-[#0b0d12]">{activeFilters}</span>}
           </Button>
         </div>
@@ -187,12 +188,12 @@ export default function Transactions() {
           <Card className="anim-pop grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Date range">
               <Select value={preset} onChange={(e) => setPreset(e.target.value as Preset)}>
-                <option value="all">All time</option>
-                <option value="this">This month</option>
-                <option value="last">Last month</option>
-                <option value="3m">Last 3 months</option>
-                <option value="year">This year</option>
-                <option value="custom">Custom…</option>
+                <option value="all">{t('All time')}</option>
+                <option value="this">{t('This month')}</option>
+                <option value="last">{t('Last month')}</option>
+                <option value="3m">{t('Last 3 months')}</option>
+                <option value="year">{t('This year')}</option>
+                <option value="custom">{t('Custom…')}</option>
               </Select>
             </Field>
             {preset === 'custom' && (
@@ -207,7 +208,7 @@ export default function Transactions() {
             )}
             <Field label="Category">
               <Select value={category} onChange={(e) => setCategory(e.target.value)}>
-                <option value="">All categories</option>
+                <option value="">{t('All categories')}</option>
                 {data.categories.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
@@ -215,7 +216,7 @@ export default function Transactions() {
             </Field>
             <Field label="Pot">
               <Select value={pot} onChange={(e) => setPot(e.target.value)}>
-                <option value="">All pots</option>
+                <option value="">{t('All pots')}</option>
                 {data.pots.map((p) => (
                   <option key={p.id} value={p.id}>{p.name}</option>
                 ))}
@@ -232,7 +233,7 @@ export default function Transactions() {
             {activeFilters > 0 && (
               <div className="flex items-end">
                 <Button variant="ghost" onClick={clearFilters}>
-                  <X size={15} /> Clear filters
+                  <X size={15} /> {t('Clear filters')}
                 </Button>
               </div>
             )}
@@ -240,17 +241,17 @@ export default function Transactions() {
         )}
         <div className="flex gap-4 text-sm text-muted">
           <span>
-            In <Money value={totals.inc} className="font-semibold text-good" />
+            {t('In')} <Money value={totals.inc} className="font-semibold text-good" />
           </span>
           <span>
-            Out <Money value={totals.out} className="font-semibold text-ink" />
+            {t('Out')} <Money value={totals.out} className="font-semibold text-ink" />
           </span>
         </div>
       </div>
 
       {groups.length === 0 ? (
         <Card>
-          <Empty title="No transactions found" action={activeFilters || q ? <Button onClick={() => { clearFilters(); setQ('') }}>Reset search</Button> : <Button variant="primary" onClick={() => openTx()}>Add transaction</Button>}>
+          <Empty title="No transactions found" action={activeFilters || q ? <Button onClick={() => { clearFilters(); setQ('') }}>{t('Reset search')}</Button> : <Button variant="primary" onClick={() => openTx()}>{t('Add transaction')}</Button>}>
             {activeFilters || q ? 'Try a different search or loosen the filters.' : 'Transactions you add or import will appear here.'}
           </Empty>
         </Card>
@@ -275,7 +276,7 @@ export default function Transactions() {
           })}
           {shown < filtered.length && (
             <div className="flex justify-center">
-              <Button onClick={() => setLimit((l) => l + 60)}>Show more</Button>
+              <Button onClick={() => setLimit((l) => l + 60)}>{t('Show more')}</Button>
             </div>
           )}
         </div>

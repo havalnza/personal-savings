@@ -121,3 +121,16 @@ input[type='date']::-webkit-calendar-picker-indicator {
 
 /* Recharts focus outline off (we provide our own tooltips) */
 .recharts-wrapper *:focus { outline: none; }
+
+/* Arabic: a font with good Arabic letters, and no letter-spacing (it breaks joined letters) */
+html[lang='ar'] body {
+  font-family: 'Noto Sans Arabic', 'Segoe UI', Tahoma, 'Geeza Pro', system-ui, sans-serif;
+}
+html[lang='ar'] * {
+  letter-spacing: 0 !important;
+}
+
+/* Charts read left to right (time axis), also in Arabic */
+.recharts-wrapper {
+  direction: ltr;
+}

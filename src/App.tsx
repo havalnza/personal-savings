@@ -4,6 +4,7 @@ import { Layout } from './components/Layout'
 import Home from './pages/Home'
 import { currencyDecimals, setInputDecimals } from './lib/money'
 import { useStore } from './store/store'
+import { setLang } from './lib/i18n'
 
 const Transactions = lazy(() => import('./pages/Transactions'))
 const Pots = lazy(() => import('./pages/Pots'))
@@ -48,14 +49,16 @@ function Loading() {
 export default function App() {
   const ready = useStore((s) => s.ready)
   const currency = useStore((s) => s.data.settings.currency)
+  const language = useStore((s) => s.data.settings.language ?? 'en')
   setInputDecimals(currencyDecimals(currency))
+  setLang(language)
   useEffect(() => {
     void useStore.getState().init()
   }, [])
   useThemeSync()
   if (!ready) return <Loading />
   return (
-    <HashRouter>
+    <HashRouter key={language}>
       <Suspense fallback={<Loading />}>
         <Routes>
           <Route element={<Layout />}>

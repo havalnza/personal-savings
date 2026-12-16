@@ -6,6 +6,7 @@ import { useData } from '../store/hooks'
 import { actions } from '../store/store'
 import { toast } from '../store/toast'
 import { Button, Field, Money, Select, Sheet, Toggle, cx } from './ui'
+import { t } from '../lib/i18n'
 
 export function ImportCsv({ open, onClose }: { open: boolean; onClose: () => void }) {
   const data = useData()
@@ -68,12 +69,12 @@ export function ImportCsv({ open, onClose }: { open: boolean; onClose: () => voi
         rows && (
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm text-muted">
-              {ok.length} to import
-              {parsed.some((r) => r.duplicate) && ` · ${parsed.filter((r) => r.duplicate).length} duplicates skipped`}
-              {parsed.some((r) => !r.valid) && ` · ${parsed.filter((r) => !r.valid).length} unreadable`}
+              {t('{n} to import', { n: ok.length })}
+              {parsed.some((r) => r.duplicate) && ` · ${t('{n} duplicates skipped', { n: parsed.filter((r) => r.duplicate).length })}`}
+              {parsed.some((r) => !r.valid) && ` · ${t('{n} unreadable', { n: parsed.filter((r) => !r.valid).length })}`}
             </span>
             <Button variant="primary" onClick={doImport} disabled={!ok.length}>
-              Import {ok.length}
+              {t('Import {n}', { n: ok.length })}
             </Button>
           </div>
         )
@@ -82,7 +83,7 @@ export function ImportCsv({ open, onClose }: { open: boolean; onClose: () => voi
       {!rows || !m ? (
         <label className="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-line px-6 py-14 text-center transition hover:bg-elev">
           <FileUp size={32} className="text-accent" />
-          <div className="font-semibold">Choose a CSV file</div>
+          <div className="font-semibold">{t('Choose a CSV file')}</div>
           <div className="max-w-sm text-sm text-muted">Export a statement from your bank as CSV. You’ll match the columns on the next step; duplicates are skipped automatically.</div>
           <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
         </label>
@@ -91,7 +92,7 @@ export function ImportCsv({ open, onClose }: { open: boolean; onClose: () => voi
           <div className="flex items-center justify-between text-sm">
             <span className="truncate font-medium">{fileName}</span>
             <Button size="sm" variant="ghost" onClick={reset}>
-              Choose another
+              {t('Choose another')}
             </Button>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
@@ -103,15 +104,15 @@ export function ImportCsv({ open, onClose }: { open: boolean; onClose: () => voi
             </Field>
             <Field label="Date format">
               <Select value={m.dateFormat} onChange={(e) => set({ dateFormat: e.target.value as Mapping['dateFormat'] })}>
-                <option value="auto">Detect automatically</option>
-                <option value="ymd">YYYY-MM-DD</option>
-                <option value="mdy">MM/DD/YYYY</option>
-                <option value="dmy">DD/MM/YYYY</option>
+                <option value="auto">{t('Detect automatically')}</option>
+                <option value="ymd">{t('YYYY-MM-DD')}</option>
+                <option value="mdy">{t('MM/DD/YYYY')}</option>
+                <option value="dmy">{t('DD/MM/YYYY')}</option>
               </Select>
             </Field>
             <Field label="Amount">
               <Select value={m.amount} onChange={(e) => set({ amount: +e.target.value })}>
-                <option value={-1}>Separate debit / credit columns</option>
+                <option value={-1}>{t('Separate debit / credit columns')}</option>
                 {colOptions}
               </Select>
             </Field>
@@ -134,7 +135,7 @@ export function ImportCsv({ open, onClose }: { open: boolean; onClose: () => voi
             </Field>
             <Field label="Default pot for expenses">
               <Select value={m.expensePotId} onChange={(e) => set({ expensePotId: e.target.value })}>
-                <option value="">No pot</option>
+                <option value="">{t('No pot')}</option>
                 {data.pots.map((p) => (
                   <option key={p.id} value={p.id}>{p.name}</option>
                 ))}
@@ -146,7 +147,7 @@ export function ImportCsv({ open, onClose }: { open: boolean; onClose: () => voi
             {m.amount >= 0 && <Toggle checked={m.flip} onChange={(v) => set({ flip: v })} label="Flip signs" description="Use if your bank lists spending as positive numbers" />}
           </div>
           <div>
-            <div className="mb-2 text-[13px] font-medium text-muted">Preview</div>
+            <div className="mb-2 text-[13px] font-medium text-muted">{t('Preview')}</div>
             <div className="overflow-hidden rounded-xl border border-line">
               <table className="w-full text-sm">
                 <tbody>
@@ -157,7 +158,7 @@ export function ImportCsv({ open, onClose }: { open: boolean; onClose: () => voi
                       <td className="hidden px-3 py-2 text-muted sm:table-cell">{r.categoryId ? cats.get(r.categoryId)?.name : ''}</td>
                       <td className="px-3 py-2 text-right whitespace-nowrap">
                         {r.amount != null ? <Money value={r.amount} always className={r.amount > 0 ? 'text-good' : ''} /> : '—'}
-                        {r.duplicate && <span className="ml-1 text-xs">(dup)</span>}
+                        {r.duplicate && <span className="ms-1 text-xs">(dup)</span>}
                       </td>
                     </tr>
                   ))}

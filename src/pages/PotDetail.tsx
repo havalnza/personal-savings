@@ -12,6 +12,7 @@ import type { Cents, ISODate } from '../lib/types'
 import { useColor, useData, useMoney, useSettings } from '../store/hooks'
 import { actions } from '../store/store'
 import { useUI } from '../store/ui'
+import { t, tr } from '../lib/i18n'
 
 interface Move {
   key: string
@@ -44,17 +45,17 @@ export default function PotDetail() {
     const srcs = new Map(data.incomeSources.map((s) => [s.id, s]))
     for (const pd of data.paydays) {
       const src = srcs.get(pd.incomeSourceId)
-      for (const r of pd.resets) if (r.potId === pot.id) out.push({ key: pd.id + 'r', date: pd.date, label: 'New month', sub: 'Leftover went back to your balance', amount: -r.amount, icon: 'move', onClick: () => nav(`/paydays/${pd.id}`) })
-      for (const a of pd.allocations) if (a.potId === pot.id) out.push({ key: pd.id + 'a', date: pd.date, label: `Payday · ${src?.name ?? 'Income'}`, sub: 'Split from your income', amount: a.amount, icon: 'pay', onClick: () => nav(`/paydays/${pd.id}`) })
+      for (const r of pd.resets) if (r.potId === pot.id) out.push({ key: pd.id + 'r', date: pd.date, label: t('New month'), sub: t('Leftover went back to your balance'), amount: -r.amount, icon: 'move', onClick: () => nav(`/paydays/${pd.id}`) })
+      for (const a of pd.allocations) if (a.potId === pot.id) out.push({ key: pd.id + 'a', date: pd.date, label: `${t('Payday')} · ${src?.name ?? t('Income')}`, sub: t('Split from your income'), amount: a.amount, icon: 'pay', onClick: () => nav(`/paydays/${pd.id}`) })
     }
     for (const pt of data.potTransfers) {
-      if (pt.toPotId === pot.id) out.push({ key: pt.id, date: pt.date, label: pt.fromPotId ? `From ${pots.get(pt.fromPotId)?.name}` : 'Added from your balance', sub: pt.note ?? 'Moved in', amount: pt.amount, icon: 'move' })
-      if (pt.fromPotId === pot.id) out.push({ key: pt.id + 'o', date: pt.date, label: pt.toPotId ? `To ${pots.get(pt.toPotId)?.name}` : 'Back to your balance', sub: pt.note ?? 'Moved out', amount: -pt.amount, icon: 'move' })
+      if (pt.toPotId === pot.id) out.push({ key: pt.id, date: pt.date, label: pt.fromPotId ? t('From {name}', { name: pots.get(pt.fromPotId)?.name ?? '' }) : t('Added from your balance'), sub: pt.note ?? t('Moved in'), amount: pt.amount, icon: 'move' })
+      if (pt.fromPotId === pot.id) out.push({ key: pt.id + 'o', date: pt.date, label: pt.toPotId ? t('To {name}', { name: pots.get(pt.toPotId)?.name ?? '' }) : t('Back to your balance'), sub: pt.note ?? t('Moved out'), amount: -pt.amount, icon: 'move' })
     }
-    for (const t of data.transactions) {
-      if (t.potId !== pot.id) continue
-      const cat = t.categoryId ? cats.get(t.categoryId) : undefined
-      out.push({ key: t.id, date: t.date, label: t.merchant || cat?.name || 'Transaction', sub: `${cat?.name ?? ''}`, amount: t.type === 'expense' ? -t.amount : t.amount, icon: t.type === 'expense' ? 'out' : 'in', onClick: () => openTx({ tx: t }) })
+    for (const tx of data.transactions) {
+      if (tx.potId !== pot.id) continue
+      const cat = tx.categoryId ? cats.get(tx.categoryId) : undefined
+      out.push({ key: tx.id, date: tx.date, label: tx.merchant || cat?.name || t('Transaction'), sub: `${cat?.name ?? ''}`, amount: tx.type === 'expense' ? -tx.amount : tx.amount, icon: tx.type === 'expense' ? 'out' : 'in', onClick: () => openTx({ tx }) })
     }
     return out.sort((a, b) => b.date.localeCompare(a.date))
   }, [data, pot, nav, openTx])
@@ -72,14 +73,14 @@ export default function PotDetail() {
     return pts.map((p) => ({ ...p, value: p.balance / 100 }))
   }, [moves])
 
-  if (!pot) return <Card><Empty title="Pot not found" action={<Button onClick={() => nav('/pots')}>All pots</Button>} /></Card>
+  if (!pot) return <Card><Empty title="Pot not found" action={<Button onClick={() => nav('/pots')}>{t('All pots')}</Button>} /></Card>
   const balance = balances.get(pot.id) ?? 0
   const c = color(pot.color)
   const plan = goalPlan(pot, balance)
   const ratio = pot.goal ? balance / pot.goal : 0
 
   const remove = async () => {
-    if (!(await ask({ title: `Delete “${pot.name}”?`, message: 'Its transactions are kept but no longer linked to a pot. Its rules are removed from your income sources.', confirmLabel: 'Delete pot', danger: true }))) return
+    if (!(await ask({ title: t('Delete “{name}”?', { name: pot.name }), message: 'Its transactions are kept but no longer linked to a pot. Its rules are removed from your income sources.', confirmLabel: 'Delete pot', danger: true }))) return
     actions.deletePot(pot.id)
     nav('/pots')
   }
@@ -87,7 +88,7 @@ export default function PotDetail() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <Link to="/pots" className="flex items-center gap-1 text-sm font-medium text-muted hover:text-ink"><ArrowLeft size={16} /> Pots</Link>
+        <Link to="/pots" className="flex items-center gap-1 text-sm font-medium text-muted hover:text-ink"><ArrowLeft size={16} className="rtl:-scale-x-100" /> {t('Pots')}</Link>
         <div className="flex gap-1">
           <IconButton label="Edit pot" onClick={() => setEditing(true)}><Pencil size={18} /></IconButton>
           <IconButton label="Delete pot" onClick={remove} className="hover:text-bad"><Trash2 size={18} /></IconButton>
@@ -100,7 +101,7 @@ export default function PotDetail() {
             <IconBadge icon={pot.icon} color={c} size={52} />
             <div>
               <h1 className="text-xl font-bold tracking-tight">{pot.name}</h1>
-              <span className="text-sm text-muted">{POT_TYPE_LABEL[pot.type]} pot</span>
+              <span className="text-sm text-muted">{t(POT_TYPE_LABEL[pot.type] + ' pot')}</span>
             </div>
           </div>
           <Money value={balance} className={cx('mt-4 block text-4xl font-bold tracking-tight', balance < 0 && 'text-bad')} />
@@ -108,17 +109,17 @@ export default function PotDetail() {
             <div className="mt-4">
               <ProgressBar value={ratio} color={c} className="h-2.5" animate />
               <div className="mt-2 flex justify-between text-sm text-muted">
-                <span className="num">{Math.round(Math.max(0, ratio) * 100)}% {pot.type === 'savings' ? 'saved' : 'of target'}</span>
+                <span className="num">{t(pot.type === 'savings' ? '{n}% saved' : '{n}% of target', { n: Math.round(Math.max(0, ratio) * 100) })}</span>
                 <span>
-                  {pot.type === 'savings' ? 'Goal' : 'Monthly target'} <Money value={pot.goal} noCents className="font-semibold text-ink" />
+                  {t(pot.type === 'savings' ? 'Goal' : 'Monthly target')} <Money value={pot.goal} noCents className="font-semibold text-ink" />
                 </span>
               </div>
             </div>
           ) : null}
           <div className="mt-5 flex flex-wrap gap-2">
-            <Button variant="primary" size="sm" onClick={() => setMoving('in')}><Plus size={15} /> Add money</Button>
-            <Button size="sm" onClick={() => setMoving('out')}><ArrowLeftRight size={15} /> Move out</Button>
-            <Button size="sm" onClick={() => openTx({ type: 'expense', potId: pot.id })}><ArrowUpRight size={15} /> Spend from pot</Button>
+            <Button variant="primary" size="sm" onClick={() => setMoving('in')}><Plus size={15} /> {t('Add money')}</Button>
+            <Button size="sm" onClick={() => setMoving('out')}><ArrowLeftRight size={15} /> {t('Move out')}</Button>
+            <Button size="sm" onClick={() => openTx({ type: 'expense', potId: pot.id })}><ArrowUpRight size={15} /> {t('Spend from pot')}</Button>
           </div>
         </div>
         {pot.type === 'savings' && plan && (
@@ -126,18 +127,22 @@ export default function PotDetail() {
             <Target size={18} className="mt-0.5 shrink-0 text-accent" />
             <div>
               {plan.reached ? (
-                <span className="font-medium text-good">Goal reached. You could move the extra to another pot.</span>
+                <span className="font-medium text-good">{t('Goal reached. You could move the extra to another pot.')}</span>
               ) : plan.overdue ? (
-                <span>The target date has passed — <Money value={plan.left} className="font-semibold" /> still to go. Pick a new date?</span>
+                <span>{tr('The target date has passed. {a} still to go. Pick a new date?', { a: <Money value={plan.left} className="font-semibold" /> })}</span>
               ) : plan.perMonth != null ? (
                 <span>
-                  You need to save <Money value={plan.perMonth} className="font-semibold" />/month to hit this goal by{' '}
-                  <span className="font-semibold">{format(parseISO(pot.targetDate!), 'd MMMM yyyy')}</span>{' '}
-                  <span className="text-muted">({plan.months} month{plan.months === 1 ? '' : 's'}, <Money value={plan.left} /> to go)</span>
+                  {tr('Save {a} a month to reach this goal by {date}', {
+                    a: <Money value={plan.perMonth} className="font-semibold" />,
+                    date: <span className="font-semibold">{format(parseISO(pot.targetDate!), 'd MMMM yyyy')}</span>,
+                  })}{' '}
+                  <span className="text-muted">({tr('{n} months, {a} to go', { n: plan.months, a: <Money value={plan.left} /> })})</span>
                 </span>
               ) : (
                 <span>
-                  <Money value={plan.left} className="font-semibold" /> to go. <button className="cursor-pointer font-medium text-accent" onClick={() => setEditing(true)}>Add a target date</button> to see a monthly plan.
+                  {tr('{a} to go.', { a: <Money value={plan.left} className="font-semibold" /> })}{' '}
+                  <button className="cursor-pointer font-medium text-accent" onClick={() => setEditing(true)}>{t('Add a target date')}</button>{' '}
+                  {t('to see a monthly plan.')}
                 </span>
               )}
             </div>
@@ -147,7 +152,7 @@ export default function PotDetail() {
 
       {history.length > 1 && (
         <Card className="p-5">
-          <SectionTitle>Balance over time</SectionTitle>
+          <SectionTitle>{t('Balance over time')}</SectionTitle>
           <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={history} margin={{ top: 6, right: 6, bottom: 0, left: 0 }}>
@@ -179,9 +184,9 @@ export default function PotDetail() {
       )}
 
       <Card className="p-3 sm:p-4">
-        <SectionTitle className="px-2 pt-1">Activity</SectionTitle>
+        <SectionTitle className="px-2 pt-1">{t('Activity')}</SectionTitle>
         {moves.length === 0 ? (
-          <Empty title="Nothing here yet">Money added by paydays, transfers and spending from this pot shows up here.</Empty>
+          <Empty title="Nothing here yet">{t('Money added by paydays, transfers and spending from this pot shows up here.')}</Empty>
         ) : (
           moves.slice(0, 80).map((m) => {
             const Icon = m.icon === 'pay' ? Banknote : m.icon === 'in' ? ArrowDownLeft : m.icon === 'out' ? ArrowUpRight : ArrowLeftRight

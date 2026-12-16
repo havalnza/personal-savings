@@ -7,6 +7,7 @@ import { format, parseISO } from '../lib/dates'
 import { OTHER_COLOR } from '../lib/palette'
 import { useColor, useData, useIsDark } from '../store/hooks'
 import { actions } from '../store/store'
+import { t, tr } from '../lib/i18n'
 
 export default function Paydays() {
   const { id } = useParams()
@@ -26,11 +27,11 @@ function PaydayList() {
     <div>
       <PageHeader
         title="Payday history"
-        subtitle={list.length ? <>{list.length} paydays · <Money value={byYear} /> received</> : undefined}
-        actions={<Button variant="primary" size="sm" onClick={() => nav('/payday')}><Banknote size={15} /> New payday</Button>}
+        subtitle={list.length ? tr('{n} paydays · {a} received', { n: list.length, a: <Money value={byYear} /> }) : undefined}
+        actions={<Button variant="primary" size="sm" onClick={() => nav('/payday')}><Banknote size={15} /> {t('New payday')}</Button>}
       />
       {list.length === 0 ? (
-        <Card><Empty title="No paydays yet" action={<Button variant="primary" onClick={() => nav('/payday')}>Record your first payday</Button>}>When you record income through Payday, the split is saved here.</Empty></Card>
+        <Card><Empty title="No paydays yet" action={<Button variant="primary" onClick={() => nav('/payday')}>{t('Record your first payday')}</Button>}>{t('When you record income through Payday, the split is saved here.')}</Empty></Card>
       ) : (
         <Card className="p-1.5">
           {list.map((p) => {
@@ -40,16 +41,16 @@ function PaydayList() {
                 <IconBadge icon={s?.icon} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 truncate font-medium">
-                    {s?.name ?? 'Income'}
+                    {s?.name ?? t('Income')}
                     {p.auto && <Zap size={12} className="text-accent" aria-label="Automatic" />}
                   </div>
                   <div className="truncate text-[13px] text-faint">
-                    {format(parseISO(p.date), 'd MMM yyyy')} · {p.allocations.length ? `split into ${p.allocations.length} pots` : 'not split'}
+                    {format(parseISO(p.date), 'd MMM yyyy')} · {p.allocations.length ? t('split into {n} pots', { n: p.allocations.length }) : t('not split')}
                     {p.note ? ` · ${p.note}` : ''}
                   </div>
                 </div>
                 <Money value={p.amount} sign className="font-semibold text-good" />
-                <ChevronRight size={16} className="text-faint" />
+                <ChevronRight size={16} className="text-faint rtl:-scale-x-100" />
               </Link>
             )
           })}
@@ -65,27 +66,27 @@ function PaydayDetail({ id }: { id: string }) {
   const color = useColor()
   const dark = useIsDark()
   const pd = data.paydays.find((p) => p.id === id)
-  if (!pd) return <Card><Empty title="Payday not found" action={<Button onClick={() => nav('/paydays')}>Back to history</Button>} /></Card>
+  if (!pd) return <Card><Empty title="Payday not found" action={<Button onClick={() => nav('/paydays')}>{t('Back to history')}</Button>} /></Card>
   const src = data.incomeSources.find((s) => s.id === pd.incomeSourceId)
   const pots = new Map(data.pots.map((p) => [p.id, p]))
   const allocated = pd.allocations.reduce((t, a) => t + a.amount, 0)
   const items = [
     ...pd.allocations.map((a) => {
       const p = pots.get(a.potId)
-      return { key: a.potId, name: p?.name ?? 'Deleted pot', icon: p?.icon, color: color(p?.color ?? '#888'), value: a.amount }
+      return { key: a.potId, name: p?.name ?? t('Deleted pot'), icon: p?.icon, color: color(p?.color ?? '#888'), value: a.amount }
     }),
-    ...(pd.amount - allocated > 0 ? [{ key: 'u', name: 'Unallocated', icon: undefined as string | undefined, color: dark ? OTHER_COLOR.dark : OTHER_COLOR.light, value: pd.amount - allocated }] : []),
+    ...(pd.amount - allocated > 0 ? [{ key: 'u', name: t('Not split'), icon: undefined as string | undefined, color: dark ? OTHER_COLOR.dark : OTHER_COLOR.light, value: pd.amount - allocated }] : []),
   ]
   return (
     <div>
       <PageHeader
-        title={<span className="flex items-center gap-2">{src?.name ?? 'Payday'}</span>}
-        subtitle={<>{format(parseISO(pd.date), 'EEEE, d MMMM yyyy')}{pd.auto ? ' · recorded automatically' : ''}</>}
-        actions={<Button size="sm" variant="ghost" onClick={() => nav('/paydays')}><ArrowLeft size={15} /> History</Button>}
+        title={<span className="flex items-center gap-2">{src?.name ?? t('Payday')}</span>}
+        subtitle={<>{format(parseISO(pd.date), 'EEEE, d MMMM yyyy')}{pd.auto ? ` · ${t('recorded automatically')}` : ''}</>}
+        actions={<Button size="sm" variant="ghost" onClick={() => nav('/paydays')}><ArrowLeft size={15} className="rtl:-scale-x-100" /> {t('History')}</Button>}
       />
       <div className="grid gap-5 lg:grid-cols-5">
         <Card className="p-5 lg:col-span-2">
-          <Donut items={items} center={<Money value={pd.amount} compact className="text-xl font-bold" />} sub="received" />
+          <Donut items={items} center={<Money value={pd.amount} compact className="text-xl font-bold" />} sub={t('received')} />
           {pd.note && <p className="mt-4 text-center text-sm text-muted">“{pd.note}”</p>}
         </Card>
         <div className="space-y-4 lg:col-span-3">
@@ -101,7 +102,7 @@ function PaydayDetail({ id }: { id: string }) {
           </Card>
           {pd.resets.length > 0 && (
             <Card className="p-4 text-sm">
-              <div className="mb-2 font-semibold">Leftovers swept before splitting</div>
+              <div className="mb-2 font-semibold">{t('Leftovers swept before splitting')}</div>
               {pd.resets.map((r) => (
                 <div key={r.potId} className="flex justify-between py-0.5 text-muted">
                   <span>{pots.get(r.potId)?.name}</span>

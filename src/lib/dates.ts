@@ -1,7 +1,19 @@
-import { addDays, addMonths, addWeeks, addYears, differenceInCalendarDays, format, getDaysInMonth, parseISO } from 'date-fns'
+import { addDays, addMonths, addWeeks, addYears, differenceInCalendarDays, format as dfFormat, getDaysInMonth, parseISO, type Locale } from 'date-fns'
+import { ar } from 'date-fns/locale/ar'
+import { getLang, t } from './i18n'
 import type { Frequency, ISODate } from './types'
 
-export const toISO = (d: Date): ISODate => format(d, 'yyyy-MM-dd')
+// Iraqi month names (كانون الثاني, شباط, ...) with normal 0-9 digits
+const IRAQI_MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول']
+const arIQ: Locale = { ...ar, localize: { ...ar.localize!, month: (n: number) => IRAQI_MONTHS[n] } }
+
+/** date-fns format that follows the app language. Machine formats (yyyy-MM-dd) are unaffected. */
+export function format(d: Date | number, pattern: string): string {
+  if (getLang() !== 'ar') return dfFormat(d, pattern)
+  return dfFormat(d, pattern, { locale: arIQ }).replace(/, /g, '، ')
+}
+
+export const toISO = (d: Date): ISODate => dfFormat(d, 'yyyy-MM-dd')
 export const fromISO = (s: ISODate): Date => parseISO(s)
 export const todayISO = (): ISODate => toISO(new Date())
 export const monthKey = (s: ISODate): string => s.slice(0, 7)
@@ -9,7 +21,7 @@ export const currentMonthKey = (): string => monthKey(todayISO())
 
 export function monthKeyOffset(key: string, offset: number): string {
   const d = addMonths(parseISO(key + '-01'), offset)
-  return format(d, 'yyyy-MM')
+  return dfFormat(d, 'yyyy-MM')
 }
 
 export function monthLabel(key: string, style: 'short' | 'long' = 'short'): string {
@@ -53,9 +65,9 @@ export function advance(date: ISODate, freq: Frequency): ISODate {
 
 export function friendlyDay(date: ISODate): string {
   const diff = daysBetween(todayISO(), date)
-  if (diff === 0) return 'Today'
-  if (diff === -1) return 'Yesterday'
-  if (diff === 1) return 'Tomorrow'
+  if (diff === 0) return t('Today')
+  if (diff === -1) return t('Yesterday')
+  if (diff === 1) return t('Tomorrow')
   const d = parseISO(date)
   const sameYear = d.getFullYear() === new Date().getFullYear()
   return format(d, sameYear ? 'EEEE, d MMM' : 'EEE, d MMM yyyy')
@@ -67,4 +79,4 @@ export function shortDate(date: ISODate): string {
   return format(d, sameYear ? 'd MMM' : 'd MMM yyyy')
 }
 
-export { addDays, addMonths, format, parseISO }
+export { addDays, addMonths, parseISO }

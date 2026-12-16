@@ -8,7 +8,8 @@ import { PALETTE } from '../lib/palette'
 import type { Cents, ID, Pot, PotType } from '../lib/types'
 import { useData, useMoney } from '../store/hooks'
 import { actions } from '../store/store'
-import { Button, ColorPicker, IconPicker, Field, Input, Segmented, Select, Sheet } from './ui'
+import { Button, ColorPicker, IconBadge, IconPicker, Field, Input, Segmented, Select, Sheet } from './ui'
+import { t } from '../lib/i18n'
 
 export function PotForm({ open, onClose, pot }: { open: boolean; onClose: () => void; pot?: Pot }) {
   const data = useData()
@@ -51,16 +52,16 @@ export function PotForm({ open, onClose, pot }: { open: boolean; onClose: () => 
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={pot ? 'Edit pot' : 'New pot'} footer={<Button variant="primary" size="lg" className="w-full" onClick={save}>{pot ? 'Save pot' : 'Create pot'}</Button>}>
+    <Sheet open={open} onClose={onClose} title={pot ? 'Edit pot' : 'New pot'} footer={<Button variant="primary" size="lg" className="w-full" onClick={save}>{t(pot ? 'Save pot' : 'Create pot')}</Button>}>
       <div className="space-y-5">
         <div className="flex items-center gap-3">
-          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl text-3xl" style={{ background: `color-mix(in srgb, ${color} 18%, transparent)` }}></span>
+          <IconBadge icon={icon} color={color} size={56} />
           <Field label="Name" className="flex-1">
             <Input value={name} onChange={(e) => { setName(e.target.value); setError('') }} placeholder="e.g. Holiday fund" autoFocus={!pot} />
           </Field>
         </div>
         <div>
-          <div className="mb-2 text-[13px] font-medium text-muted">Type</div>
+          <div className="mb-2 text-[13px] font-medium text-muted">{t('Type')}</div>
           <Segmented
             className="w-full"
             value={type}
@@ -72,9 +73,9 @@ export function PotForm({ open, onClose, pot }: { open: boolean; onClose: () => 
             ]}
           />
           <p className="mt-2 text-xs text-faint">
-            {type === 'bills' && 'For regular bills. It is refilled every payday, and anything left over goes back to your balance.'}
-            {type === 'savings' && 'Money you save over time. Add a goal and a date to see how much to save each month.'}
-            {type === 'spending' && 'Money to spend this month, like groceries or fun money.'}
+            {type === 'bills' && t('For regular bills. It is refilled every payday, and anything left over goes back to your balance.')}
+            {type === 'savings' && t('Money you save over time. Add a goal and a date to see how much to save each month.')}
+            {type === 'spending' && t('Money to spend this month, like groceries or fun money.')}
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -88,14 +89,14 @@ export function PotForm({ open, onClose, pot }: { open: boolean; onClose: () => 
           )}
         </div>
         <div>
-          <div className="mb-2 text-[13px] font-medium text-muted">Colour</div>
+          <div className="mb-2 text-[13px] font-medium text-muted">{t('Colour')}</div>
           <ColorPicker value={color} onChange={setColor} colors={PALETTE} />
         </div>
         <div>
-          <div className="mb-2 text-[13px] font-medium text-muted">Icon</div>
+          <div className="mb-2 text-[13px] font-medium text-muted">{t('Icon')}</div>
           <IconPicker value={icon} onChange={setIcon} />
         </div>
-        {error && <p className="text-sm font-medium text-bad">{error}</p>}
+        {error && <p className="text-sm font-medium text-bad">{t(error)}</p>}
       </div>
     </Sheet>
   )
@@ -121,10 +122,10 @@ export function MoveMoney({ open, onClose, from: initialFrom, to: initialTo, bal
     setError('')
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const label = (id: string) => (id === 'available' ? 'Not in a pot' : pots.find((p) => p.id === id)?.name)
+  const label = (id: string) => (id === 'available' ? t('Not in a pot') : pots.find((p) => p.id === id)?.name)
   const options = (
     <>
-      <option value="available">Not in a pot</option>
+      <option value="available">{t('Not in a pot')}</option>
       {pots.map((p) => (
         <option key={p.id} value={p.id}>
           {p.name} · {fmt(balances.get(p.id) ?? 0)}
@@ -138,13 +139,13 @@ export function MoveMoney({ open, onClose, from: initialFrom, to: initialTo, bal
     if (!c || c <= 0) return setError('Enter an amount')
     if (from === to) return setError('Pick two different places')
     const fromBal = from === 'available' ? Infinity : balances.get(from) ?? 0
-    if (c > fromBal) return setError(`${label(from)} only has ${fmt(fromBal)}`)
+    if (c > fromBal) return setError(t('{name} only has {amount}', { name: label(from) ?? '', amount: fmt(fromBal) }))
     actions.movePotMoney(from === 'available' ? null : from, to === 'available' ? null : to, c, note.trim() || undefined)
     onClose()
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="Move money" footer={<Button variant="primary" size="lg" className="w-full" onClick={save}>Move {amount && parseMoney(amount) ? fmt(parseMoney(amount)!) : 'money'}</Button>}>
+    <Sheet open={open} onClose={onClose} title="Move money" footer={<Button variant="primary" size="lg" className="w-full" onClick={save}>{amount && parseMoney(amount) ? t('Move {amount}', { amount: fmt(parseMoney(amount)!) }) : t('Move money')}</Button>}>
       <div className="space-y-3">
         <Field label="From">
           <Select value={from} onChange={(e) => setFrom(e.target.value)}>{options}</Select>
@@ -159,7 +160,7 @@ export function MoveMoney({ open, onClose, from: initialFrom, to: initialTo, bal
         <Field label="Note">
           <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
         </Field>
-        {error && <p className="text-sm font-medium text-bad">{error}</p>}
+        {error && <p className="text-sm font-medium text-bad">{t(error)}</p>}
       </div>
     </Sheet>
   )

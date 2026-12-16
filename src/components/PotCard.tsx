@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import type { Cents, Pot } from '../lib/types'
 import { useColor } from '../store/hooks'
 import { IconBadge, Money, ProgressBar, cx } from './ui'
+import { t, tr } from '../lib/i18n'
 
 export const POT_TYPE_LABEL: Record<Pot['type'], string> = {
   bills: 'Bills',
@@ -22,7 +23,7 @@ export function PotCard({ pot, balance, compact }: { pot: Pot; balance: Cents; c
     >
       <div className="flex items-start justify-between gap-2">
         <IconBadge icon={pot.icon} color={color} size={38} />
-        <span className="whitespace-nowrap rounded-full bg-elev px-2 py-0.5 text-[10px] font-semibold tracking-wide text-muted uppercase">{POT_TYPE_LABEL[pot.type]}</span>
+        <span className="whitespace-nowrap rounded-full bg-elev px-2 py-0.5 text-[10px] font-semibold tracking-wide text-muted uppercase">{t(POT_TYPE_LABEL[pot.type])}</span>
       </div>
       <div className="mt-3 truncate text-sm font-medium text-muted">{pot.name}</div>
       <Money value={balance} className={cx('text-xl font-bold tracking-tight', balance < 0 && 'text-bad')} />
@@ -33,12 +34,12 @@ export function PotCard({ pot, balance, compact }: { pot: Pot; balance: Cents; c
             <div className="mt-1.5 flex justify-between text-[11px] text-faint">
               <span className="num">{Math.round(Math.max(0, ratio) * 100)}%</span>
               <span>
-                of <Money value={pot.goal} noCents />
+                {tr('of {a}', { a: <Money value={pot.goal} noCents /> })}
               </span>
             </div>
           </>
         ) : (
-          <div className="text-[11px] text-faint">No goal set</div>
+          <div className="text-[11px] text-faint">{t('No goal set')}</div>
         )}
       </div>
     </Link>
