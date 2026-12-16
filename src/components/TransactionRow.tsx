@@ -24,7 +24,8 @@ export function TransactionRow({
     tx.type === 'transfer'
       ? `${accounts.get(tx.accountId)?.name ?? 'Account'} → ${accounts.get(tx.toAccountId ?? '')?.name ?? 'Account'}`
       : tx.merchant || cat?.name || 'Transaction'
-  const sub = [tx.type === 'transfer' ? tx.note || 'Between accounts' : cat?.name, showDate].filter(Boolean).join(' · ')
+  const holderAcc = tx.type !== 'transfer' ? accounts.get(tx.accountId) : undefined
+  const sub = [tx.type === 'transfer' ? tx.note || 'Between accounts' : cat?.name, holderAcc?.holder ? holderAcc.name : undefined, showDate].filter(Boolean).join(' · ')
   const value = tx.type === 'expense' ? -tx.amount : tx.amount
 
   return (

@@ -19,23 +19,39 @@ function AccountForm({ open, onClose, account }: { open: boolean; onClose: () =>
   const [icon, setIcon] = useState('bank')
   const [type, setType] = useState<AccountType>('checking')
   const [opening, setOpening] = useState('')
+  const [holder, setHolder] = useState('')
+  const [mine, setMine] = useState(true)
   useEffect(() => {
     if (!open) return
+    setHolder(account?.holder ?? '')
+    setMine(!account?.holder)
     setName(account?.name ?? '')
     setIcon(iconFromLegacy(account?.icon, 'bank'))
     setType(account?.type ?? 'checking')
     setOpening(centsToInput(account?.openingBalance ?? 0))
   }, [open, account])
   const save = () => {
-    if (!name.trim()) return
-    actions.saveAccount({ id: account?.id ?? uid('acc'), name: name.trim(), icon, type, openingBalance: parseMoney(opening) ?? 0, updatedAt: Date.now() })
+    if (!name.trim() || (!mine && !holder.trim())) return
+    actions.saveAccount({
+      id: account?.id ?? uid('acc'), name: name.trim(), icon, type, openingBalance: mine ? parseMoney(opening) ?? 0 : 0,
+      holder: mine ? undefined : holder.trim(), updatedAt: Date.now(),
+    })
     onClose()
   }
   return (
     <Sheet open={open} onClose={onClose} title={account ? 'Edit account' : 'New account'} footer={<Button variant="primary" size="lg" className="w-full" onClick={save}>Save account</Button>}>
       <div className="space-y-4">
-        <Field label="Name"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Checking" /></Field>
-        <div className="grid grid-cols-2 gap-3">
+        <Field label="Name"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder={mine ? 'e.g. My bank card' : "e.g. Wife's card"} /></Field>
+        <div>
+          <div className="mb-1.5 text-[13px] font-medium text-muted">Whose money is it?</div>
+          <Segmented className="w-full" value={mine ? 'me' : 'other'} onChange={(v) => setMine(v === 'me')} options={[{ value: 'me', label: 'Mine' }, { value: 'other', label: 'Someone else' }]} />
+        </div>
+        {!mine && (
+          <Field label="Who?" hint="Spending on this card is recorded, but not taken from your balance or pots.">
+            <Input value={holder} onChange={(e) => setHolder(e.target.value)} placeholder="e.g. Wife, Daughter" />
+          </Field>
+        )}
+        {mine && <div className="grid grid-cols-2 gap-3">
           <Field label="Type">
             <Select value={type} onChange={(e) => setType(e.target.value as AccountType)}>
               <option value="checking">Checking</option>
@@ -47,7 +63,7 @@ function AccountForm({ open, onClose, account }: { open: boolean; onClose: () =>
           <Field label="Opening balance" hint={type === 'credit' ? 'Use a negative number for money owed' : undefined}>
             <Input inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} />
           </Field>
-        </div>
+        </div>}
         <IconPicker value={icon} onChange={setIcon} />
       </div>
     </Sheet>
@@ -165,9 +181,11 @@ export default function Settings() {
               <IconBadge icon={a.icon} size={36} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium">{a.name}</div>
-                <div className="text-xs text-faint capitalize">{a.type}</div>
+                <div className="text-xs text-faint">
+                  {a.holder ? <>{a.holder}'s money · spent <Money value={-(balances.get(a.id) ?? 0)} /></> : <span className="capitalize">{a.type}</span>}
+                </div>
               </div>
-              <Money value={balances.get(a.id) ?? 0} className="text-sm font-semibold" />
+              {!a.holder && <Money value={balances.get(a.id) ?? 0} className="shrink-0 text-sm font-semibold" />}
               <IconButton label="Edit account" onClick={() => setAcc({ open: true, item: a })}><Pencil size={15} /></IconButton>
               {data.accounts.length > 1 && (
                 <IconButton label="Delete account" className="hover:text-bad" onClick={async () => (await ask({ title: `Delete ${a.name}?`, message: 'Its transactions move to another account.', confirmLabel: 'Delete', danger: true })) && actions.deleteAccount(a.id)}><Trash2 size={15} /></IconButton>

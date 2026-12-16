@@ -23,6 +23,11 @@ export interface Account extends BaseRecord {
   type: AccountType
   icon: string
   openingBalance: Cents
+  /**
+   * Whose card or money this is. Empty = yours. Someone else's card (e.g. "Wife")
+   * is not counted in your balance or pots; it only records who paid.
+   */
+  holder?: string
 }
 
 /**
@@ -145,6 +150,20 @@ export interface Recurring extends BaseRecord {
   active: boolean
 }
 
+/** One line of the weekly plan, e.g. "Personal cash: 30,000 a week". */
+export interface WeeklyBucket {
+  id: ID
+  name: string
+  icon: string
+  color: string
+  amount: Cents // per week
+  categoryIds: ID[] // expenses in these categories count towards this line
+}
+
+export interface WeeklyPlan {
+  buckets: WeeklyBucket[]
+}
+
 export type ThemeMode = 'light' | 'dark' | 'system'
 
 export interface Settings {
@@ -155,6 +174,7 @@ export interface Settings {
   monthlyBudget: Cents
   primaryIncomeSourceId?: ID
   onboarded?: boolean
+  weekly?: WeeklyPlan
 }
 
 export interface AppData {
@@ -170,4 +190,4 @@ export interface AppData {
   recurring: Recurring[]
 }
 
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3

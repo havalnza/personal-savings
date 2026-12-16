@@ -20,9 +20,15 @@ export function accountBalances(data: AppData, upTo?: ISODate): Map<ID, Cents> {
   return m
 }
 
+/** Accounts that belong to someone else (family cards); not part of your money. */
+export function othersAccountIds(data: AppData): Set<ID> {
+  return new Set(data.accounts.filter((a) => a.holder).map((a) => a.id))
+}
+
 export function totalBalance(data: AppData, upTo?: ISODate): Cents {
+  const others = othersAccountIds(data)
   let t = 0
-  for (const v of accountBalances(data, upTo).values()) t += v
+  for (const [id, v] of accountBalances(data, upTo)) if (!others.has(id)) t += v
   return t
 }
 
@@ -43,8 +49,9 @@ export function potBalances(data: AppData, upTo?: ISODate): Map<ID, Cents> {
     add(pt.fromPotId, -pt.amount)
     add(pt.toPotId, pt.amount)
   }
+  const others = othersAccountIds(data)
   for (const t of data.transactions) {
-    if (!t.potId || (upTo && t.date > upTo)) continue
+    if (!t.potId || (upTo && t.date > upTo) || others.has(t.accountId)) continue
     if (t.type === 'expense') add(t.potId, -t.amount)
     else if (t.type === 'income') add(t.potId, t.amount)
   }

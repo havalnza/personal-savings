@@ -3,7 +3,7 @@
  * Records store a short icon key (e.g. "cart"); this maps keys to icons.
  */
 import {
-  Baby, Banknote, Bike, BookOpen, Briefcase, Car, Coffee, Coins, Dog, Dumbbell, Film, Gamepad2, Gift, GraduationCap,
+  Baby, Banknote, Bike, BookOpen, Briefcase, Car, Coffee, Coins, Dog, Dumbbell, Fuel, Users, CreditCard, Film, Gamepad2, Gift, GraduationCap,
   Heart, Home, Landmark, Laptop, Lightbulb, Music, Package, Palette, PiggyBank, Pill, Plane, Receipt, Repeat, Scissors,
   Shield, Shirt, ShoppingBag, ShoppingCart, Smartphone, Sofa, Sparkles, Sprout, Star, Stethoscope, TrendingUp, Umbrella,
   Undo2, UtensilsCrossed, Wallet, Wrench, Zap, type LucideIcon,
@@ -16,6 +16,7 @@ export const ICONS: Record<string, { icon: LucideIcon; label: string }> = {
   food: { icon: UtensilsCrossed, label: 'Food' },
   coffee: { icon: Coffee, label: 'Coffee' },
   car: { icon: Car, label: 'Car' },
+  fuel: { icon: Fuel, label: 'Gas' },
   bike: { icon: Bike, label: 'Bike' },
   plane: { icon: Plane, label: 'Travel' },
   bag: { icon: ShoppingBag, label: 'Shopping' },
@@ -51,6 +52,8 @@ export const ICONS: Record<string, { icon: LucideIcon; label: string }> = {
   art: { icon: Palette, label: 'Creative' },
   sparkles: { icon: Sparkles, label: 'Treats' },
   heart: { icon: Heart, label: 'Love' },
+  family: { icon: Users, label: 'Family' },
+  card: { icon: CreditCard, label: 'Card' },
   plant: { icon: Sprout, label: 'Growth' },
   star: { icon: Star, label: 'Goal' },
   refund: { icon: Undo2, label: 'Refund' },

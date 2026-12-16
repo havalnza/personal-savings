@@ -4,7 +4,8 @@ import { MORE } from '../components/Layout'
 import { Card, PageHeader } from '../components/ui'
 
 export default function More() {
-  const items = [MORE[0], { to: '/paydays', label: 'Past paydays', icon: History }, ...MORE.slice(1)]
+  const i = MORE.findIndex((m) => m.to === '/payday') + 1
+  const items = [...MORE.slice(0, i), { to: '/paydays', label: 'Past paydays', icon: History }, ...MORE.slice(i)]
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title="More" />

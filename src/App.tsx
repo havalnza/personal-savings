@@ -15,6 +15,7 @@ const Budgets = lazy(() => import('./pages/Budgets'))
 const Income = lazy(() => import('./pages/Income'))
 const Settings = lazy(() => import('./pages/Settings'))
 const More = lazy(() => import('./pages/More'))
+const Weeks = lazy(() => import('./pages/Weeks'))
 
 function useThemeSync() {
   const theme = useStore((s) => s.data.settings.theme)
@@ -60,6 +61,7 @@ export default function App() {
           <Route element={<Layout />}>
             <Route index element={<Home />} />
             <Route path="transactions" element={<Transactions />} />
+            <Route path="weeks" element={<Weeks />} />
             <Route path="pots" element={<Pots />} />
             <Route path="pots/:id" element={<PotDetail />} />
             <Route path="payday" element={<Payday />} />

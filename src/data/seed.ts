@@ -18,6 +18,7 @@ import {
   type Recurring,
   type Settings,
   type Transaction,
+  type WeeklyPlan,
 } from '../lib/types'
 
 /**
@@ -39,7 +40,29 @@ export const DEFAULT_CURRENCY = { currency: 'IQD', locale: 'en-US' }
 
 export function defaultSettings(currency = DEFAULT_CURRENCY.currency, locale = DEFAULT_CURRENCY.locale): Settings {
   setCurrencyScale(currency)
-  return { currency, locale, theme: 'system', hideBalance: false, monthlyBudget: C(3200) }
+  return { currency, locale, theme: 'system', hideBalance: false, monthlyBudget: C(3200), weekly: defaultWeeklyPlan() }
+}
+
+/** Personal cash 30,000 IQD a week and car gas 25,000 IQD a week (scaled for other currencies). */
+export function defaultWeeklyPlan(): WeeklyPlan {
+  return {
+    buckets: [
+      {
+        id: 'wk_personal', name: 'Personal cash', icon: 'wallet', color: P(0), amount: C(86),
+        categoryIds: ['cat_dining', 'cat_shopping', 'cat_fun', 'cat_personal', 'cat_gifts', 'cat_transport', 'cat_other'],
+      },
+      { id: 'wk_gas', name: 'Car gas', icon: 'fuel', color: P(3), amount: C(71.5), categoryIds: ['cat_fuel'] },
+    ],
+  }
+}
+
+/** Example family cards: spending on them is recorded but not taken from your balance. */
+export function familyAccounts(): Account[] {
+  const t = Date.now()
+  return [
+    { id: 'acc_wife', name: "Wife's card", type: 'credit', icon: 'heart', openingBalance: 0, holder: 'Wife', updatedAt: t },
+    { id: 'acc_daughter', name: "Daughter's card", type: 'credit', icon: 'family', openingBalance: 0, holder: 'Daughter', updatedAt: t },
+  ]
 }
 
 export function defaultCategories(): Category[] {
@@ -56,6 +79,7 @@ export function defaultCategories(): Category[] {
     e('cat_groceries', 'Groceries', 'cart', P(1), 500),
     e('cat_dining', 'Eating out', 'food', P(2), 250),
     e('cat_transport', 'Transport', 'car', P(3), 200),
+    e('cat_fuel', 'Car gas', 'fuel', P(3)),
     e('cat_shopping', 'Shopping', 'bag', P(4), 200),
     e('cat_bills', 'Bills', 'receipt', P(5)),
     e('cat_subs', 'Subscriptions', 'repeat', P(6), 60),
@@ -121,9 +145,10 @@ export function sampleData(today = new Date(), currency = DEFAULT_CURRENCY.curre
   const iso = (y: number, m: number, d: number) => toISO(new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate())))
 
   const accounts: Account[] = [
-    { id: 'acc_checking', name: 'Everyday Checking', type: 'checking', icon: 'bank', openingBalance: C(1850), updatedAt: t },
-    { id: 'acc_savings', name: 'High-Yield Savings', type: 'savings', icon: 'piggy', openingBalance: C(7400), updatedAt: t },
-    { id: 'acc_cash', name: 'Cash Wallet', type: 'cash', icon: 'cash', openingBalance: C(140), updatedAt: t },
+    { id: 'acc_checking', name: 'My bank card', type: 'checking', icon: 'bank', openingBalance: C(1850), updatedAt: t },
+    { id: 'acc_savings', name: 'Savings account', type: 'savings', icon: 'piggy', openingBalance: C(7400), updatedAt: t },
+    { id: 'acc_cash', name: 'My cash', type: 'cash', icon: 'cash', openingBalance: C(260), updatedAt: t },
+    ...familyAccounts(),
   ]
 
   const pot = (id: string, name: string, icon: string, ci: number, type: Pot['type'], order: number, goal?: number, targetDate?: string): Pot => ({
@@ -208,9 +233,12 @@ export function sampleData(today = new Date(), currency = DEFAULT_CURRENCY.curre
 
   // Variable spending, month by month
   const tx: Transaction[] = []
-  const add = (date: string, amount: number, categoryId: string, potId: string, merchant: string, pm: PaymentMethod = 'card', note?: string) => {
+  const add = (date: string, amount: number, categoryId: string, potId: string, merchant: string, pm: PaymentMethod = 'card', note?: string, accountId?: string) => {
     if (date > todayISO || date < startISO) return
-    tx.push(makeTransaction({ type: 'expense', amount, date, categoryId, potId, accountId: pm === 'cash' ? 'acc_cash' : 'acc_checking', merchant, paymentMethod: pm, note }))
+    tx.push(makeTransaction({
+      type: 'expense', amount, date, categoryId, potId: accountId ? undefined : potId,
+      accountId: accountId ?? (pm === 'cash' ? 'acc_cash' : 'acc_checking'), merchant, paymentMethod: pm, note,
+    }))
   }
   for (let m = 0; m <= 6; m++) {
     const y = start.getFullYear()
@@ -220,17 +248,23 @@ export function sampleData(today = new Date(), currency = DEFAULT_CURRENCY.curre
     for (const d of [3, 10, 17, 24]) add(iso(y, mo, d + Math.floor(rand() * 2)), between(42, 105), 'cat_groceries', 'pot_groceries', pick(["Trader Joe's", 'Whole Foods Market', 'Safeway']))
     add(iso(y, mo, 7), between(95, 160), 'cat_groceries', 'pot_groceries', 'Costco')
     // Coffee & dining
-    const coffees = 5 + Math.floor(rand() * 5)
+    const coffees = 3 + Math.floor(rand() * 3)
     for (let i = 0; i < coffees; i++) add(iso(y, mo, 1 + Math.floor(rand() * 28)), between(4.5, 7.8), 'cat_dining', 'pot_free', pick(['Blue Bottle Coffee', 'Starbucks', 'Ritual Coffee']), pick(['card', 'mobile']))
-    const meals = 4 + Math.floor(rand() * 4)
-    for (let i = 0; i < meals; i++) add(iso(y, mo, 1 + Math.floor(rand() * 28)), between(11, 38), 'cat_dining', 'pot_free', pick(['Chipotle', 'Sweetgreen', 'Pho Saigon', 'Tacos El Gordo', 'Shake Shack', 'Sushi Ran']))
-    if (rand() > 0.4) add(iso(y, mo, 12 + Math.floor(rand() * 10)), between(70, 130), 'cat_dining', 'pot_free', pick(['Nopa', 'State Bird Provisions', 'Zuni Café']), 'card', 'Dinner with friends')
+    const meals = 2 + Math.floor(rand() * 3)
+    for (let i = 0; i < meals; i++) add(iso(y, mo, 1 + Math.floor(rand() * 28)), between(9, 24), 'cat_dining', 'pot_free', pick(['Chipotle', 'Sweetgreen', 'Pho Saigon', 'Tacos El Gordo', 'Shake Shack', 'Sushi Ran']))
+    if (rand() > 0.6) add(iso(y, mo, 12 + Math.floor(rand() * 10)), between(40, 70), 'cat_dining', 'pot_free', pick(['Nopa', 'State Bird Provisions', 'Zuni Café']), 'card', 'Dinner with friends')
     // Transport
-    add(iso(y, mo, 1), C(86), 'cat_transport', 'pot_free', 'Clipper Card', 'mobile', 'Monthly transit pass')
-    for (let i = 0; i < 2 + Math.floor(rand() * 3); i++) add(iso(y, mo, 1 + Math.floor(rand() * 28)), between(11, 29), 'cat_transport', 'pot_free', pick(['Uber', 'Lyft']), 'mobile')
-    if (rand() > 0.5) add(iso(y, mo, 15 + Math.floor(rand() * 10)), between(38, 56), 'cat_transport', 'pot_free', 'Shell')
+    for (let i = 0; i < 1 + Math.floor(rand() * 2); i++) add(iso(y, mo, 1 + Math.floor(rand() * 28)), between(8, 18), 'cat_transport', 'pot_free', pick(['Uber', 'Lyft']), 'mobile')
+    // Car gas: one or two fill-ups a week
+    for (const d of [2, 9, 16, 23]) {
+      add(iso(y, mo, d + Math.floor(rand() * 3)), between(30, 46), 'cat_fuel', '', pick(['Shell', 'Total station', 'City fuel station']), 'card')
+      if (rand() > 0.75) add(iso(y, mo, d + 4), between(12, 22), 'cat_fuel', '', 'Shell', 'card')
+    }
+    // Sometimes the family's cards pay
+    if (rand() > 0.3) add(iso(y, mo, 4 + Math.floor(rand() * 20)), between(20, 60), 'cat_dining', '', pick(['Pizza place', 'Family dinner']), 'card', undefined, 'acc_wife')
+    if (rand() > 0.5) add(iso(y, mo, 4 + Math.floor(rand() * 20)), between(15, 45), 'cat_shopping', '', pick(['Mall', 'Bookshop']), 'card', undefined, 'acc_daughter')
     // Shopping
-    for (let i = 0; i < 1 + Math.floor(rand() * 3); i++) add(iso(y, mo, 1 + Math.floor(rand() * 28)), between(14, 75), 'cat_shopping', 'pot_free', pick(['Amazon', 'Target', 'Uniqlo', 'IKEA']))
+    for (let i = 0; i < 1 + Math.floor(rand() * 2); i++) add(iso(y, mo, 1 + Math.floor(rand() * 28)), between(10, 40), 'cat_shopping', 'pot_free', pick(['Amazon', 'Target', 'Uniqlo', 'IKEA']))
     // Entertainment
     if (rand() > 0.3) add(iso(y, mo, 1 + Math.floor(rand() * 28)), between(16, 34), 'cat_fun', 'pot_free', pick(['AMC Theatres', 'Alamo Drafthouse']))
     if (rand() > 0.5) add(iso(y, mo, 1 + Math.floor(rand() * 28)), between(9, 59), 'cat_fun', 'pot_free', 'Steam')
@@ -244,12 +278,9 @@ export function sampleData(today = new Date(), currency = DEFAULT_CURRENCY.curre
 
     if (isCurrent) {
       // December: holiday shopping pushes some budgets over the line
-      add(iso(y, mo, 6), C(84.99), 'cat_shopping', 'pot_free', 'Apple Store', 'card', 'AirPods case + gift cards')
-      add(iso(y, mo, 9), C(62.4), 'cat_shopping', 'pot_free', 'Uniqlo', 'card', 'Gifts for the family')
-      add(iso(y, mo, 13), C(58.75), 'cat_dining', 'pot_free', 'Nopa', 'card', 'Team holiday dinner')
-      add(iso(y, mo, 11), C(48), 'cat_gifts', 'pot_free', 'Paper Source', 'card', 'Wrapping & cards')
-      add(iso(y, mo, 14), C(32.5), 'cat_dining', 'pot_free', 'Tartine Bakery', 'card')
-      add(iso(y, mo, 15), C(41.2), 'cat_shopping', 'pot_free', 'Target', 'card', 'Ornaments')
+      add(iso(y, mo, 9), C(30), 'cat_gifts', 'pot_free', 'Gift shop', 'card', 'Gifts for the family')
+      add(iso(y, mo, 10), C(28), 'cat_dining', '', 'Family dinner', 'card', 'Paid with wife\'s card', 'acc_wife')
+      add(iso(y, mo, 15), C(22), 'cat_fuel', '', 'Shell', 'card', undefined, 'acc_wife')
     }
   }
   // One-off bigger moments

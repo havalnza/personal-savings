@@ -1,6 +1,7 @@
 import { Camera, ChevronDown, MoreHorizontal, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { todayISO } from '../lib/dates'
+import { iconFor } from '../lib/icons'
 import { uid } from '../lib/id'
 import { compressImage } from '../lib/image'
 import { centsToInput, currencySymbol, parseMoney } from '../lib/money'
@@ -11,6 +12,11 @@ import { actions } from '../store/store'
 import { toast } from '../store/toast'
 import { useUI } from '../store/ui'
 import { Button, Field, IconBadge, Input, Segmented, Select, Sheet, Textarea, Toggle, cx } from './ui'
+
+function AccountIcon({ icon }: { icon: string }) {
+  const I = iconFor(icon)
+  return <I size={15} className="shrink-0" />
+}
 
 export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
   { value: 'card', label: 'Card' },
@@ -71,8 +77,8 @@ export function TransactionForm() {
             amount: '',
             categoryId: '',
             potId: txForm.potId ?? (txForm.type === 'income' ? '' : defaultPot?.id ?? ''),
-            accountId: data.accounts[0]?.id ?? '',
-            toAccountId: data.accounts[1]?.id ?? '',
+            accountId: (data.accounts.find((a) => !a.holder) ?? data.accounts[0])?.id ?? '',
+            toAccountId: data.accounts.filter((a) => !a.holder)[1]?.id ?? data.accounts[1]?.id ?? '',
             date: todayISO(),
             merchant: '',
             note: '',
@@ -112,8 +118,21 @@ export function TransactionForm() {
     } else set({ merchant: v })
   }
 
+  const account = data.accounts.find((a) => a.id === f.accountId)
+  const othersCard = !!account?.holder && f.type !== 'transfer'
+  const payAccounts = data.accounts.filter((a) => a.id === f.accountId || (f.type === 'expense' ? a.type !== 'savings' : !a.holder))
+
+  const onAccount = (id: string) => {
+    const a = data.accounts.find((x) => x.id === id)
+    set({
+      accountId: id,
+      ...(a?.holder ? { potId: '' } : {}),
+      ...(a?.type === 'cash' ? { paymentMethod: 'cash' as const } : f.paymentMethod === 'cash' ? { paymentMethod: 'card' as const } : {}),
+    })
+  }
+
   const onCategory = (id: string) => {
-    if (f.type === 'expense' && !editing) {
+    if (f.type === 'expense' && !editing && !othersCard) {
       // Suggest the pot most recently used with this category
       const last = [...data.transactions].reverse().find((t) => t.categoryId === id && t.potId)
       set({ categoryId: id, potId: last?.potId ?? f.potId })
@@ -141,7 +160,7 @@ export function TransactionForm() {
       amount,
       date: f.date || todayISO(),
       categoryId: f.type === 'transfer' ? undefined : f.categoryId,
-      potId: f.type === 'transfer' ? undefined : f.potId || undefined,
+      potId: f.type === 'transfer' || othersCard ? undefined : f.potId || undefined,
       accountId: f.accountId,
       toAccountId: f.type === 'transfer' ? f.toAccountId : undefined,
       merchant: f.merchant.trim() || undefined,
@@ -308,6 +327,25 @@ export function TransactionForm() {
           </div>
         )}
 
+        {f.type !== 'transfer' && payAccounts.length > 1 && (
+          <div>
+            <div className="mb-2 text-[13px] font-medium text-muted">{f.type === 'expense' ? 'Paid with' : 'Received in'}</div>
+            <div className="flex flex-wrap gap-2">
+              {payAccounts.map((a) => (
+                <button key={a.id} type="button" onClick={() => onAccount(a.id)} className={cx(chip(f.accountId === a.id), 'inline-flex items-center gap-1.5')}>
+                  <AccountIcon icon={a.icon} />
+                  {a.name}
+                </button>
+              ))}
+            </div>
+            {othersCard && (
+              <p className="mt-2 text-xs text-muted">
+                {account!.holder}'s money: it still counts in your weekly plan, but it is not taken from your balance or pots.
+              </p>
+            )}
+          </div>
+        )}
+
         <Field label="Description (optional)">
           <Input list="merchant-list" value={f.merchant} placeholder={f.type === 'expense' ? 'e.g. Supermarket' : f.type === 'income' ? 'e.g. Salary' : ''} onChange={(e) => onMerchant(e.target.value)} />
           <datalist id="merchant-list">
@@ -331,25 +369,18 @@ export function TransactionForm() {
 
         {more && (
           <div className="space-y-5">
-            {f.type !== 'transfer' && (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label={f.type === 'expense' ? 'Take it from pot' : 'Put it in pot'}>
-                  <Select value={f.potId} onChange={(e) => set({ potId: e.target.value })}>
-                    <option value="">No pot</option>
-                    {data.pots.filter((p) => !p.archived).map((p) => (
-                      <option key={p.id} value={p.id}>{p.name} ({fmt(balances.get(p.id) ?? 0)})</option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Account">
-                  <Select value={f.accountId} onChange={(e) => set({ accountId: e.target.value })}>
-                    {data.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-                  </Select>
-                </Field>
-              </div>
+            {f.type !== 'transfer' && !othersCard && (
+              <Field label={f.type === 'expense' ? 'Take it from pot' : 'Put it in pot'}>
+                <Select value={f.potId} onChange={(e) => set({ potId: e.target.value })}>
+                  <option value="">No pot</option>
+                  {data.pots.filter((p) => !p.archived).map((p) => (
+                    <option key={p.id} value={p.id}>{p.name} ({fmt(balances.get(p.id) ?? 0)})</option>
+                  ))}
+                </Select>
+              </Field>
             )}
             <div>
-              <div className="mb-2 text-[13px] font-medium text-muted">Paid by</div>
+              <div className="mb-2 text-[13px] font-medium text-muted">Payment type</div>
               <div className="flex flex-wrap gap-2">
                 {PAYMENT_METHODS.map((m) => (
                   <button key={m.value} type="button" onClick={() => set({ paymentMethod: m.value })} className={chip(f.paymentMethod === m.value)}>

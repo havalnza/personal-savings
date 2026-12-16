@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   Banknote,
+  CalendarDays,
   Gauge,
   Home,
   LayoutGrid,
@@ -22,11 +23,12 @@ import { TransactionForm } from './TransactionForm'
 const NAV = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/transactions', label: 'Transactions', short: 'Activity', icon: ArrowLeftRight },
+  { to: '/weeks', label: 'Weekly plan', short: 'Weeks', icon: CalendarDays },
   { to: '/pots', label: 'Pots', icon: PiggyBank },
-  { to: '/insights', label: 'Reports', icon: BarChart3 },
 ]
 /** Less-used screens: under "More" on phones, a smaller group in the desktop sidebar. */
 const MORE = [
+  { to: '/insights', label: 'Reports', icon: BarChart3 },
   { to: '/payday', label: 'Payday', icon: Banknote },
   { to: '/budgets', label: 'Budgets & bills', icon: Gauge },
   { to: '/income', label: 'Income & split rules', icon: Workflow },
@@ -41,7 +43,7 @@ export function Layout() {
     window.scrollTo(0, 0)
     useUI.getState().closeTxForm()
   }, [loc.pathname])
-  const moreActive = ['/payday', '/paydays', '/budgets', '/income', '/settings', '/more'].some((p) => loc.pathname.startsWith(p))
+  const moreActive = ['/insights', '/payday', '/paydays', '/budgets', '/income', '/settings', '/more'].some((p) => loc.pathname.startsWith(p))
 
   return (
     <div className="min-h-dvh lg:flex">

@@ -6,6 +6,9 @@ import { Button, Card, Empty, IconBadge, IconButton, Money, ProgressBar, cx } fr
 import { currentMonthKey, format, shortDate } from '../lib/dates'
 import { budgetStatuses, monthTotals, potBalances, setAsideTotal, totalBalance } from '../lib/ledger'
 import { nextPaydayInfo } from '../lib/ops'
+import { weekIndexOf, weeklyReport } from '../lib/weeks'
+import { WeekLines } from '../components/WeekLines'
+import { parseISO, todayISO } from '../lib/dates'
 import { useColor, useData, useIsDark } from '../store/hooks'
 import { actions } from '../store/store'
 import { useUI } from '../store/ui'
@@ -30,7 +33,8 @@ export default function Home() {
     const month = monthTotals(data, currentMonthKey())
     const recent = [...data.transactions].sort((a, b) => (b.date === a.date ? b.createdAt - a.createdAt : b.date.localeCompare(a.date))).slice(0, 5)
     const over = budgetStatuses(data).filter((b) => b.level === 'over')
-    return { balance, pots, canSpend: balance - saved, month, recent, payday: nextPaydayInfo(data), over }
+    const week = weeklyReport(data, currentMonthKey())[weekIndexOf(todayISO())]
+    return { balance, pots, canSpend: balance - saved, month, recent, payday: nextPaydayInfo(data), over, week }
   }, [data])
 
   const maps = useMemo(
@@ -107,6 +111,22 @@ export default function Home() {
           </button>
         ))}
       </div>
+
+      {/* This week */}
+      {stats.week.lines.length > 0 && (
+        <Card className="p-5">
+          <div className="mb-4 flex items-baseline justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">This week</h2>
+              <p className="text-xs text-muted">
+                Week {stats.week.index + 1} · {format(parseISO(stats.week.start), 'd')} – {format(parseISO(stats.week.end), 'd MMM')}
+              </p>
+            </div>
+            <Link to="/weeks" className="text-sm font-medium text-accent">All 4 weeks</Link>
+          </div>
+          <WeekLines lines={stats.week.lines} compact />
+        </Card>
+      )}
 
       {/* This month */}
       <Card className="p-5">

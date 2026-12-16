@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { emptyData, sampleData } from '../data/seed'
+import { emptyData, familyAccounts, sampleData } from '../data/seed'
 import { todayISO } from '../lib/dates'
 import { uid } from '../lib/id'
 import * as ops from '../lib/ops'
@@ -14,6 +14,7 @@ import type {
   Recurring,
   Settings,
   Transaction,
+  WeeklyPlan,
 } from '../lib/types'
 import { SCHEMA_VERSION } from '../lib/types'
 import { iconFromLegacy } from '../lib/icons'
@@ -70,6 +71,18 @@ const RENAMED: Record<string, string> = {
 
 function migrate(d: AppData): AppData {
   const base = emptyData(d.settings?.currency, d.settings?.locale)
+  // v3: weekly plan, a Car gas category and family cards
+  if ((d.schemaVersion ?? 1) < 3) {
+    const cats = d.categories ?? base.categories
+    const fuel = base.categories.find((c) => c.id === 'cat_fuel')!
+    const accounts = d.accounts ?? base.accounts
+    d = {
+      ...d,
+      categories: cats.some((c) => c.id === 'cat_fuel') ? cats : [...cats.slice(0, 4), fuel, ...cats.slice(4)],
+      accounts: accounts.some((a) => a.holder) ? accounts : [...accounts, ...familyAccounts()],
+      settings: { ...d.settings, weekly: d.settings?.weekly ?? base.settings.weekly },
+    }
+  }
   // v1 stored emojis; v2 stores simple icon keys
   return {
     ...base,
@@ -249,6 +262,9 @@ export const actions = {
   },
 
   // Accounts
+  saveWeeklyPlan(plan: WeeklyPlan) {
+    commit((d) => ({ ...d, settings: { ...d.settings, weekly: plan } }), 'Weekly plan saved')
+  },
   saveAccount(a: Account) {
     commit((d) => ({ ...d, accounts: upsert(d.accounts, a) }))
   },
