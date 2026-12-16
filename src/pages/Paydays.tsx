@@ -85,7 +85,7 @@ function PaydayDetail({ id }: { id: string }) {
       />
       <div className="grid gap-5 lg:grid-cols-5">
         <Card className="p-5 lg:col-span-2">
-          <Donut items={items} center={<Money value={pd.amount} className="text-xl font-bold" />} sub="received" />
+          <Donut items={items} center={<Money value={pd.amount} compact className="text-xl font-bold" />} sub="received" />
           {pd.note && <p className="mt-4 text-center text-sm text-muted">“{pd.note}”</p>}
         </Card>
         <div className="space-y-4 lg:col-span-3">
@@ -93,9 +93,9 @@ function PaydayDetail({ id }: { id: string }) {
             {items.map((i) => (
               <div key={i.key} className="flex items-center gap-3 px-2 py-2.5">
                 <span className="size-2.5 shrink-0 rounded-full" style={{ background: i.color }} />
-                <span className="flex-1 truncate text-sm font-medium">{i.emoji} {i.name}</span>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">{i.emoji} {i.name}</span>
                 <span className="num text-xs text-faint">{Math.round((i.value / pd.amount) * 100)}%</span>
-                <Money value={i.value} className="w-24 text-right text-sm font-semibold" />
+                <Money value={i.value} className="shrink-0 text-right text-sm font-semibold whitespace-nowrap" />
               </div>
             ))}
           </Card>

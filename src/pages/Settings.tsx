@@ -153,7 +153,7 @@ export default function Settings() {
             <div className="num flex h-11 items-center rounded-xl bg-elev px-3 font-semibold">{formatMoney(123456, s.currency, s.locale)}</div>
           </div>
         </div>
-        <p className="mt-3 text-xs text-faint">Amounts are stored as whole cents, so changing currency only changes how they’re displayed — it doesn’t convert them.</p>
+        <p className="mt-3 text-xs text-faint">Amounts are stored as whole cents, so changing currency only changes how they’re displayed — it doesn’t convert them. To see the sample data sized for this currency, use “Load sample data” below.</p>
       </Card>
 
       <Card className="p-5">

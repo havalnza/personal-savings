@@ -78,7 +78,7 @@ export function PotForm({ open, onClose, pot }: { open: boolean; onClose: () => 
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={type === 'savings' ? 'Goal amount (optional)' : 'Monthly target (optional)'}>
-            <Input inputMode="decimal" value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="0.00" />
+            <Input inputMode="decimal" value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="0" />
           </Field>
           {type === 'savings' && (
             <Field label="Target date (optional)">
@@ -153,7 +153,7 @@ export function MoveMoney({ open, onClose, from: initialFrom, to: initialTo, bal
           <Select value={to} onChange={(e) => setTo(e.target.value)}>{options}</Select>
         </Field>
         <Field label="Amount">
-          <Input inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setError('') }} placeholder="0.00" className="num text-lg font-semibold" autoFocus />
+          <Input inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setError('') }} placeholder="0" className="num text-lg font-semibold" autoFocus />
         </Field>
         <Field label="Note">
           <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />

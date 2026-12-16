@@ -225,7 +225,7 @@ export function TransactionForm() {
           <input
             autoFocus={!editing}
             inputMode="decimal"
-            placeholder="0.00"
+            placeholder="0"
             aria-label="Amount"
             value={f.amount}
             onChange={(e) => {

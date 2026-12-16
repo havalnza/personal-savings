@@ -110,7 +110,7 @@ function SourceEditor({ source, open, onClose }: { source?: IncomeSource; open: 
         </div>
         {showEmoji && <EmojiPicker value={emoji} onChange={(e) => { setEmoji(e); setShowEmoji(false) }} />}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Usual amount"><Input inputMode="decimal" value={expected} onChange={(e) => setExpected(e.target.value)} placeholder="0.00" /></Field>
+          <Field label="Usual amount"><Input inputMode="decimal" value={expected} onChange={(e) => setExpected(e.target.value)} placeholder="0" /></Field>
           <Field label="Pay day (day of month)" hint="Leave empty if irregular"><Input inputMode="numeric" value={payDay} onChange={(e) => setPayDay(e.target.value.replace(/\D/g, ''))} placeholder="e.g. 28" /></Field>
           <Field label="Category">
             <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>

@@ -71,7 +71,7 @@ export function RecurringForm({ open, onClose, item }: { open: boolean; onClose:
         <Segmented className="w-full" value={type} onChange={(t) => { setType(t); setCategoryId(t === 'income' ? 'cat_other_income' : 'cat_subs') }} options={[{ value: 'expense', label: 'Expense' }, { value: 'income', label: 'Income' }]} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Name"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Netflix" /></Field>
-          <Field label="Amount"><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" /></Field>
+          <Field label="Amount"><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" /></Field>
           <Field label="Category">
             <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
               {data.categories.filter((c) => c.kind === type).map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>)}

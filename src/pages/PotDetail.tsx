@@ -159,7 +159,7 @@ export default function PotDetail() {
                 </defs>
                 <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
                 <XAxis dataKey="date" tickFormatter={(d) => format(parseISO(d), 'MMM')} tick={{ fontSize: 11, fill: 'var(--faint)' }} axisLine={false} tickLine={false} minTickGap={30} />
-                <YAxis hide={hideBalance} tickFormatter={(v) => fmt(v * 100, { compact: true, noCents: true })} tick={{ fontSize: 11, fill: 'var(--faint)' }} axisLine={false} tickLine={false} width={56} />
+                <YAxis hide={hideBalance} tickFormatter={(v) => fmt(v * 100, { compact: true, noCents: true })} tick={{ fontSize: 11, fill: 'var(--faint)' }} axisLine={false} tickLine={false} width={76} />
                 <Tooltip
                   cursor={{ stroke: 'var(--line)' }}
                   content={({ active, payload }) =>

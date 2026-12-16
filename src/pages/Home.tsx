@@ -91,11 +91,11 @@ export default function Home() {
             <div className="mt-5 grid grid-cols-2 gap-3">
               <div className="rounded-2xl bg-white/12 p-3 backdrop-blur-sm" title="Balance minus money set aside in Bills and Savings pots">
                 <div className="text-xs text-white/75">Available to spend</div>
-                <Money value={stats.available} className="mt-0.5 block text-xl font-semibold" />
+                <Money value={stats.available} className="mt-0.5 block text-[clamp(14px,4.1vw,20px)] font-semibold whitespace-nowrap" />
               </div>
               <div className="rounded-2xl bg-white/12 p-3 backdrop-blur-sm" title="Money in Bills and Savings pots">
                 <div className="text-xs text-white/75">Set aside in pots</div>
-                <Money value={stats.aside} className="mt-0.5 block text-xl font-semibold" />
+                <Money value={stats.aside} className="mt-0.5 block text-[clamp(14px,4.1vw,20px)] font-semibold whitespace-nowrap" />
               </div>
             </div>
           </div>

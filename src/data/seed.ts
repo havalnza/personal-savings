@@ -20,16 +20,26 @@ import {
   type Transaction,
 } from '../lib/types'
 
-const C = (n: number) => Math.round(n * 100)
+/**
+ * Sample amounts are written in "dollar-sized" numbers and scaled to the chosen currency,
+ * so IQD sample data looks like real dinar amounts (rounded to 250 IQD, the smallest note).
+ */
+const SCALE: Record<string, { factor: number; step: number }> = {
+  IQD: { factor: 350, step: 250 },
+}
+let C = (n: number) => Math.round(n * 100)
+function setCurrencyScale(currency: string) {
+  const sc = SCALE[currency]
+  C = sc ? (n: number) => Math.max(sc.step, Math.round((n * sc.factor) / sc.step) * sc.step) * 100 : (n: number) => Math.round(n * 100)
+}
 const P = (i: number) => PALETTE[i].light
 const N = (i: number) => NEUTRALS[i].light
 
-export const DEFAULT_SETTINGS: Settings = {
-  currency: 'USD',
-  locale: 'en-US',
-  theme: 'system',
-  hideBalance: false,
-  monthlyBudget: C(3200),
+export const DEFAULT_CURRENCY = { currency: 'IQD', locale: 'en-US' }
+
+export function defaultSettings(currency = DEFAULT_CURRENCY.currency, locale = DEFAULT_CURRENCY.locale): Settings {
+  setCurrencyScale(currency)
+  return { currency, locale, theme: 'system', hideBalance: false, monthlyBudget: C(3200) }
 }
 
 export function defaultCategories(): Category[] {
@@ -65,7 +75,8 @@ export function defaultCategories(): Category[] {
   ]
 }
 
-export function emptyData(): AppData {
+export function emptyData(currency = DEFAULT_CURRENCY.currency, locale = DEFAULT_CURRENCY.locale): AppData {
+  const settings = defaultSettings(currency, locale)
   const t = Date.now()
   const checking: Account = { id: 'acc_checking', name: 'Main account', type: 'checking', emoji: '🏦', openingBalance: 0, updatedAt: t }
   const free: Pot = { id: 'pot_free', name: 'Free Spending', emoji: '🎉', color: P(7), type: 'spending', order: 0, updatedAt: t }
@@ -76,7 +87,7 @@ export function emptyData(): AppData {
   }
   return {
     schemaVersion: SCHEMA_VERSION,
-    settings: { ...DEFAULT_SETTINGS, primaryIncomeSourceId: salary.id, onboarded: true },
+    settings: { ...settings, primaryIncomeSourceId: salary.id, onboarded: true },
     accounts: [checking],
     pots: [free],
     categories: defaultCategories(),
@@ -98,7 +109,8 @@ function rng(seed: number) {
   }
 }
 
-export function sampleData(today = new Date()): AppData {
+export function sampleData(today = new Date(), currency = DEFAULT_CURRENCY.currency, locale = DEFAULT_CURRENCY.locale): AppData {
+  const settings = defaultSettings(currency, locale) // also sets the amount scale for C()
   const rand = rng(20261216)
   const between = (a: number, b: number) => C(a + rand() * (b - a))
   const pick = <T,>(arr: T[]) => arr[Math.floor(rand() * arr.length)]
@@ -157,7 +169,7 @@ export function sampleData(today = new Date()): AppData {
 
   let data: AppData = {
     schemaVersion: SCHEMA_VERSION,
-    settings: { ...DEFAULT_SETTINGS, primaryIncomeSourceId: 'inc_salary', onboarded: true },
+    settings: { ...settings, primaryIncomeSourceId: 'inc_salary', onboarded: true },
     accounts,
     pots,
     categories: defaultCategories(),

@@ -67,7 +67,8 @@ export default function Insights() {
         const b = prev.get(id) ?? 0
         return { id, cur: a, prev: b, diff: a - b, pct: b > 0 ? (a - b) / b : null }
       })
-      .filter((c) => Math.max(c.cur, c.prev) >= 2000 && Math.abs(c.diff) >= 1000)
+      // Ignore tiny categories/changes, relative to this month's spending so it works in any currency
+      .filter((c) => Math.max(c.cur, c.prev) >= totals.expense * 0.02 && Math.abs(c.diff) >= totals.expense * 0.01)
       .sort((x, y) => Math.abs(y.diff) - Math.abs(x.diff))
       .slice(0, 5)
     return { totals, byCat, donut: shown, changes, prevTotals }
@@ -138,16 +139,16 @@ export default function Insights() {
           {view.byCat.length === 0 ? (
             <Empty icon="📊" title="No spending this month" />
           ) : (
-            <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
-              <Donut items={view.donut} size={190} center={<Money value={view.totals.expense} noCents className="text-lg font-bold" />} sub="spent" />
-              <ul className="w-full flex-1 space-y-2">
+            <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start lg:flex-col lg:items-center 2xl:flex-row 2xl:items-start">
+              <Donut items={view.donut} size={190} center={<Money value={view.totals.expense} compact noCents className="text-lg font-bold" />} sub="spent" />
+              <ul className="w-full min-w-0 flex-1 space-y-2">
                 {view.donut.map((d) => (
                   <li key={d.key}>
                     <Link to={d.key === 'other' ? '/transactions' : `/transactions?category=${d.key}`} className="flex items-center gap-2 rounded-lg px-1 py-0.5 text-sm hover:bg-elev">
                       <span className="size-2.5 shrink-0 rounded-full" style={{ background: d.color }} />
-                      <span className="flex-1 truncate">{d.emoji} {d.name}</span>
+                      <span className="min-w-0 flex-1 truncate">{d.emoji} {d.name}</span>
                       <span className="num text-xs text-faint">{Math.round((d.value / view.totals.expense) * 100)}%</span>
-                      <Money value={d.value} className="w-20 text-right font-medium" />
+                      <Money value={d.value} className="shrink-0 text-right font-medium whitespace-nowrap" />
                     </Link>
                   </li>
                 ))}
@@ -201,7 +202,7 @@ export default function Insights() {
             <LineChart data={trend} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
               <XAxis dataKey="key" tickFormatter={(k) => monthLabel(k)} {...axis} />
-              <YAxis tickFormatter={money} width={hideBalance ? 8 : 56} {...axis} />
+              <YAxis tickFormatter={money} width={hideBalance ? 8 : 76} {...axis} />
               <Tooltip content={<ChartTip fmt={fmt} hide={hideBalance} />} cursor={{ stroke: 'var(--line)' }} />
               <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: 'var(--muted)' }} />
               <Line type="monotone" dataKey="Income" stroke={series1} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: 'var(--card)' }} activeDot={{ r: 5 }} />
@@ -226,7 +227,7 @@ export default function Insights() {
                 </defs>
                 <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
                 <XAxis dataKey="key" tickFormatter={(k) => monthLabel(k)} {...axis} />
-                <YAxis tickFormatter={money} width={hideBalance ? 8 : 56} domain={['auto', 'auto']} {...axis} />
+                <YAxis tickFormatter={money} width={hideBalance ? 8 : 76} domain={['auto', 'auto']} {...axis} />
                 <Tooltip content={<ChartTip fmt={fmt} hide={hideBalance} />} cursor={{ stroke: 'var(--line)' }} />
                 <Area type="monotone" dataKey="Net worth" stroke={series1} strokeWidth={2} fill="url(#nw)" dot={{ r: 3, strokeWidth: 2, fill: 'var(--card)' }} />
               </AreaChart>

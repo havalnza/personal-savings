@@ -197,7 +197,7 @@ export default function Payday() {
                 aria-label="Amount received"
                 style={{ width: `${Math.max(4, amountText.length) + 0.6}ch` }}
                 className="num max-w-full bg-transparent text-center text-5xl font-bold tracking-tight text-good outline-none placeholder:text-line"
-                placeholder="0.00"
+                placeholder="0"
                 value={amountText}
                 onChange={(e) => setAmountText(e.target.value.replace(/[^\d.,]/g, ''))}
                 onKeyDown={(e) => e.key === 'Enter' && amount > 0 && setStep('preview')}

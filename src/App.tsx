@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { HashRouter, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import Home from './pages/Home'
+import { currencyDecimals, setInputDecimals } from './lib/money'
 import { useStore } from './store/store'
 
 const Transactions = lazy(() => import('./pages/Transactions'))
@@ -45,6 +46,8 @@ function Loading() {
 
 export default function App() {
   const ready = useStore((s) => s.ready)
+  const currency = useStore((s) => s.data.settings.currency)
+  setInputDecimals(currencyDecimals(currency))
   useEffect(() => {
     void useStore.getState().init()
   }, [])

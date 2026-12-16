@@ -69,6 +69,12 @@ export function currencyDecimals(currency: string): number {
  * Parse user-entered money text into integer cents without floating point drift.
  * Accepts "1,234.56", "1.234,56", "$12", "-3.5", "(4.00)".
  */
+let inputDecimals = 2
+/** Called when the currency changes: zero-decimal currencies (IQD, JPY…) treat "." and "," as thousands separators. */
+export function setInputDecimals(n: number) {
+  inputDecimals = n
+}
+
 export function parseMoney(input: string): Cents | null {
   if (input == null) return null
   let s = String(input).trim()
@@ -84,7 +90,8 @@ export function parseMoney(input: string): Cents | null {
   const lastDot = s.lastIndexOf('.')
   const lastComma = s.lastIndexOf(',')
   let decimalSep: string | null = null
-  if (lastDot >= 0 && lastComma >= 0) decimalSep = lastDot > lastComma ? '.' : ','
+  if (inputDecimals === 0) decimalSep = null
+  else if (lastDot >= 0 && lastComma >= 0) decimalSep = lastDot > lastComma ? '.' : ','
   else if (lastDot >= 0) decimalSep = s.split('.').length > 2 ? null : '.'
   else if (lastComma >= 0)
     decimalSep = s.split(',').length > 2 || s.length - lastComma - 1 === 3 ? null : ','
@@ -123,6 +130,7 @@ export function sum(values: Cents[]): Cents {
 }
 
 export const CURRENCIES: { code: string; name: string; locale: string }[] = [
+  { code: 'IQD', name: 'Iraqi Dinar', locale: 'en-US' },
   { code: 'USD', name: 'US Dollar', locale: 'en-US' },
   { code: 'EUR', name: 'Euro', locale: 'de-DE' },
   { code: 'GBP', name: 'British Pound', locale: 'en-GB' },
@@ -142,6 +150,6 @@ export const CURRENCIES: { code: string; name: string; locale: string }[] = [
 ]
 
 export const LOCALES = [
-  'en-US', 'en-GB', 'en-CA', 'en-AU', 'en-IN', 'de-DE', 'fr-FR', 'es-ES', 'it-IT', 'nl-NL',
+  'en-US', 'ar-IQ-u-nu-latn', 'ar-IQ', 'en-GB', 'en-CA', 'en-AU', 'en-IN', 'de-DE', 'fr-FR', 'es-ES', 'it-IT', 'nl-NL',
   'pt-BR', 'sv-SE', 'ja-JP', 'zh-CN', 'vi-VN', 'es-MX',
 ]

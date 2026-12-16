@@ -253,10 +253,17 @@ export const actions = {
 
   // Data management
   clearAll() {
-    commit(() => emptyData(), 'All data cleared')
+    commit((d) => {
+      const fresh = emptyData(d.settings.currency, d.settings.locale)
+      return { ...fresh, settings: { ...fresh.settings, theme: d.settings.theme } }
+    }, 'All data cleared')
   },
+  /** Sample data is generated in the currently selected currency (amounts scaled to fit it). */
   loadSample() {
-    commit((d) => ({ ...sampleData(), settings: { ...sampleData().settings, theme: d.settings.theme } }), 'Sample data loaded')
+    commit((d) => {
+      const sample = sampleData(new Date(), d.settings.currency, d.settings.locale)
+      return { ...sample, settings: { ...sample.settings, theme: d.settings.theme } }
+    }, 'Sample data loaded')
   },
   replaceAll(data: AppData) {
     commit(() => migrate(data), 'Backup restored')

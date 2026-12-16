@@ -15,7 +15,7 @@ export function Donut({ items, center, sub, size = 220 }: { items: DonutItem[]; 
   const { hideBalance } = useSettings()
   const data = items.filter((i) => i.value > 0)
   return (
-    <div className="relative mx-auto" style={{ width: size, height: size }}>
+    <div className="relative mx-auto shrink-0" style={{ width: size, height: size }}>
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie
