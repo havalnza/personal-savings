@@ -1,4 +1,6 @@
+import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useUI } from '../store/ui'
 import type { Cents, Pot } from '../lib/types'
 import { useColor } from '../store/hooks'
 import { IconBadge, Money, ProgressBar, cx } from './ui'
@@ -13,6 +15,7 @@ export const POT_TYPE_LABEL: Record<Pot['type'], string> = {
 export function PotCard({ pot, balance, compact }: { pot: Pot; balance: Cents; compact?: boolean }) {
   const color = useColor()(pot.color)
   const ratio = pot.goal ? balance / pot.goal : 0
+  const openTx = useUI((s) => s.openTxForm)
   return (
     <Link
       to={`/pots/${pot.id}`}
@@ -40,6 +43,19 @@ export function PotCard({ pot, balance, compact }: { pot: Pot; balance: Cents; c
           </>
         ) : (
           <div className="text-[11px] text-faint">{t('No goal set')}</div>
+        )}
+        {pot.type !== 'savings' && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              openTx({ type: 'expense', potId: pot.id })
+            }}
+            className="mt-3 flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-accent-soft text-sm font-semibold text-accent-ink transition hover:brightness-95"
+          >
+            <ArrowUpRight size={15} className="rtl:-scale-x-100" /> {t('Spend')}
+          </button>
         )}
       </div>
     </Link>

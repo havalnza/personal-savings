@@ -52,11 +52,13 @@ export function TransactionForm() {
   const [error, setError] = useState('')
   const [showAllCats, setShowAllCats] = useState(false)
   const [more, setMore] = useState(false)
+  /** True once a pot was picked on purpose (or the form was opened from a pot), so category doesn't change it. */
+  const [potPicked, setPotPicked] = useState(false)
 
   useEffect(() => {
     if (!txForm.open) return
     const t = txForm.tx
-    const defaultPot = data.pots.find((p) => p.name.toLowerCase().includes('free') && !p.archived) ?? data.pots.find((p) => p.type === 'spending')
+    const defaultPot = data.pots.find((p) => (p.id === 'pot_free' || p.name.toLowerCase().includes('free')) && !p.archived) ?? data.pots.find((p) => p.type === 'spending')
     setF(
       t
         ? {
@@ -90,6 +92,7 @@ export function TransactionForm() {
     setError('')
     setShowAllCats(false)
     setMore(false)
+    setPotPicked(!!txForm.potId || !!txForm.tx)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [txForm.open, txForm.tx])
 
@@ -119,6 +122,13 @@ export function TransactionForm() {
     } else set({ merchant: v })
   }
 
+  const potRank = { spending: 0, bills: 1, savings: 2 } as const
+  const activePots = data.pots.filter((p) => !p.archived).sort((a, b) => potRank[a.type] - potRank[b.type] || a.order - b.order)
+  const selectedPot = activePots.find((p) => p.id === f.potId)
+  const amountCents = parseMoney(f.amount) ?? 0
+  // When editing, this expense is already counted in the pot's balance
+  const potBefore = (selectedPot ? balances.get(selectedPot.id) ?? 0 : 0) + (editing && editing.type === 'expense' && editing.potId === f.potId ? editing.amount : 0)
+  const potAfter = potBefore - amountCents
   const account = data.accounts.find((a) => a.id === f.accountId)
   const othersCard = !!account?.holder && f.type !== 'transfer'
   const payAccounts = data.accounts.filter((a) => a.id === f.accountId || (f.type === 'expense' ? a.type !== 'savings' : !a.holder))
@@ -133,7 +143,7 @@ export function TransactionForm() {
   }
 
   const onCategory = (id: string) => {
-    if (f.type === 'expense' && !editing && !othersCard) {
+    if (f.type === 'expense' && !editing && !othersCard && !potPicked) {
       // Suggest the pot most recently used with this category
       const last = [...data.transactions].reverse().find((t) => t.categoryId === id && t.potId)
       set({ categoryId: id, potId: last?.potId ?? f.potId })
@@ -222,7 +232,17 @@ export function TransactionForm() {
     <Sheet
       open={txForm.open}
       onClose={closeTxForm}
-      title={editing ? 'Edit' : f.type === 'income' ? 'Add income' : f.type === 'transfer' ? 'Move between accounts' : 'Add expense'}
+      title={
+        editing
+          ? 'Edit'
+          : f.type === 'income'
+            ? 'Add income'
+            : f.type === 'transfer'
+              ? 'Move between accounts'
+              : txForm.potId && selectedPot
+                ? t('Spend from {name}', { name: selectedPot.name })
+                : 'Add expense'
+      }
       footer={
         <div className="flex gap-2">
           {editing && (
@@ -274,6 +294,60 @@ export function TransactionForm() {
           </div>
           {error && <p className="mt-1 text-sm font-medium text-bad">{t(error)}</p>}
         </div>
+
+        {f.type === 'expense' && !othersCard && (
+          <div>
+            <div className="mb-2 text-[13px] font-medium text-muted">{t('Which pot is this money from?')}</div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {activePots.map((p) => {
+                const active = f.potId === p.id
+                const bal = balances.get(p.id) ?? 0
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      set({ potId: p.id })
+                      setPotPicked(true)
+                    }}
+                    className={cx(
+                      'flex cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 text-start transition',
+                      active ? 'border-accent bg-accent-soft ring-1 ring-accent' : 'border-line hover:bg-elev',
+                    )}
+                  >
+                    <IconBadge icon={p.icon} color={color(p.color)} size={30} />
+                    <span className="min-w-0 flex-1">
+                      <span className={cx('block truncate text-[13px] font-medium', active && 'text-accent-ink')}>{p.name}</span>
+                      <span className={cx('block truncate text-[11px]', bal < 0 ? 'text-bad' : 'text-faint')}>{fmt(bal)}</span>
+                    </span>
+                  </button>
+                )
+              })}
+              <button
+                type="button"
+                aria-pressed={!f.potId}
+                onClick={() => {
+                  set({ potId: '' })
+                  setPotPicked(true)
+                }}
+                className={cx(
+                  'flex cursor-pointer items-center justify-center rounded-xl border border-dashed px-2.5 py-2 text-[13px] font-medium transition',
+                  !f.potId ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line text-muted hover:bg-elev',
+                )}
+              >
+                {t('No pot')}
+              </button>
+            </div>
+            {selectedPot && amountCents > 0 && (
+              <p className={cx('mt-2 text-xs', potAfter < 0 ? 'font-medium text-bad' : 'text-muted')}>
+                {potAfter < 0
+                  ? t('Not enough in {name}: only {a} left', { name: selectedPot.name, a: fmt(potBefore) })
+                  : t('After this, {name} will have {a} left', { name: selectedPot.name, a: fmt(potAfter) })}
+              </p>
+            )}
+          </div>
+        )}
 
         {f.type !== 'transfer' && (
           <div>
@@ -370,8 +444,8 @@ export function TransactionForm() {
 
         {more && (
           <div className="space-y-5">
-            {f.type !== 'transfer' && !othersCard && (
-              <Field label={f.type === 'expense' ? 'Take it from pot' : 'Put it in pot'}>
+            {f.type === 'income' && (
+              <Field label="Put it in pot">
                 <Select value={f.potId} onChange={(e) => set({ potId: e.target.value })}>
                   <option value="">{t('No pot')}</option>
                   {data.pots.filter((p) => !p.archived).map((p) => (

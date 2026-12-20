@@ -8,7 +8,7 @@ import { isRTL, t } from '../lib/i18n'
 export function TransactionRow({
   tx,
   cats,
-  pots: _pots,
+  pots,
   accounts,
   showDate,
 }: {
@@ -26,7 +26,8 @@ export function TransactionRow({
       ? `${accounts.get(tx.accountId)?.name ?? t('Account')}${isRTL() ? ' ← ' : ' → '}${accounts.get(tx.toAccountId ?? '')?.name ?? t('Account')}`
       : tx.merchant || cat?.name || t('Transaction')
   const holderAcc = tx.type !== 'transfer' ? accounts.get(tx.accountId) : undefined
-  const sub = [tx.type === 'transfer' ? tx.note || t('Between accounts') : cat?.name, holderAcc?.holder ? holderAcc.name : undefined, showDate].filter(Boolean).join(' · ')
+  const pot = tx.type === 'expense' && tx.potId ? pots.get(tx.potId) : undefined
+  const sub = [tx.type === 'transfer' ? tx.note || t('Between accounts') : cat?.name, pot ? t('from {pot}', { pot: pot.name }) : undefined, holderAcc?.holder ? holderAcc.name : undefined, showDate].filter(Boolean).join(' · ')
   const value = tx.type === 'expense' ? -tx.amount : tx.amount
 
   return (

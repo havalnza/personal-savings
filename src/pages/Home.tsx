@@ -215,16 +215,28 @@ export default function Home() {
           const bal = stats.pots.get(p.id) ?? 0
           const c = color(p.color)
           return (
-            <Link key={p.id} to={`/pots/${p.id}`} className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-elev">
-              <IconBadge icon={p.icon} color={c} size={36} />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="truncate text-[15px] font-medium">{p.name}</span>
-                  <Money value={bal} className={cx('shrink-0 text-[15px] font-semibold', bal < 0 && 'text-bad')} />
+            <div key={p.id} className="flex items-center gap-1">
+              <Link to={`/pots/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-elev">
+                <IconBadge icon={p.icon} color={c} size={36} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-[15px] font-medium">{p.name}</span>
+                    <Money value={bal} className={cx('shrink-0 text-[15px] font-semibold', bal < 0 && 'text-bad')} />
+                  </div>
+                  {p.goal ? <ProgressBar value={bal / p.goal} color={c} className="mt-1.5 h-1.5" /> : null}
                 </div>
-                {p.goal ? <ProgressBar value={bal / p.goal} color={c} className="mt-1.5 h-1.5" /> : null}
-              </div>
-            </Link>
+              </Link>
+              {p.type !== 'savings' && (
+                <button
+                  type="button"
+                  onClick={() => openTx({ type: 'expense', potId: p.id })}
+                  className="me-1 shrink-0 cursor-pointer rounded-lg bg-accent-soft px-2.5 py-1.5 text-xs font-semibold text-accent-ink transition hover:brightness-95"
+                  aria-label={t('Spend from {name}', { name: p.name })}
+                >
+                  {t('Spend')}
+                </button>
+              )}
+            </div>
           )
         })}
         {pots.length > 5 && <Link to="/pots" className="block px-3 py-2 text-center text-sm text-muted">{t('+ {n} more', { n: pots.length - 5 })}</Link>}

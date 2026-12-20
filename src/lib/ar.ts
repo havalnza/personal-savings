@@ -691,4 +691,11 @@ export const AR: Record<string, string> = {
   'Debt deleted': 'تم حذف الدين',
   'Payment recorded': 'تم تسجيل الدفعة',
   'Payment deleted': 'تم حذف الدفعة',
+  // Pots when spending
+  'Which pot is this money from?': 'من أي حصالة هذا المال؟',
+  'Not enough in {name}: only {a} left': 'لا يكفي في {name}: متبقٍ {a} فقط',
+  'After this, {name} will have {a} left': 'بعد هذا سيبقى في {name} {a}',
+  'from {pot}': 'من {pot}',
+  'Spend from {name}': 'اصرف من {name}',
+  'Spend': 'اصرف',
 }
