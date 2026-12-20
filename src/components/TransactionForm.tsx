@@ -6,7 +6,7 @@ import { uid } from '../lib/id'
 import { compressImage } from '../lib/image'
 import { centsToInput, currencySymbol, parseMoney } from '../lib/money'
 import { potBalances } from '../lib/ledger'
-import { bucketOfCategory, bucketOfTx, currentWeek } from '../lib/weeks'
+import { bucketOfCategory, bucketOfTx, currentWeek, weeklyPotMap } from '../lib/weeks'
 import type { Frequency, PaymentMethod, Recurring, Transaction, TxType } from '../lib/types'
 import { useColor, useData, useMoney } from '../store/hooks'
 import { actions } from '../store/store'
@@ -65,7 +65,7 @@ export function TransactionForm() {
     const t = txForm.tx
     const plan = (data.settings.weekly?.buckets ?? []).filter((b) => b.amount > 0)
     const bucketIds = new Set(plan.map((b) => b.id))
-    const txBucket = t ? bucketOfTx(t, bucketOfCategory(plan), bucketIds) ?? '' : ''
+    const txBucket = t ? bucketOfTx(t, bucketOfCategory(plan), bucketIds, weeklyPotMap(plan)) ?? '' : ''
     const defaultPot = data.pots.find((p) => (p.id === 'pot_free' || p.name.toLowerCase().includes('free')) && !p.archived) ?? data.pots.find((p) => p.type === 'spending')
     setF(
       t
@@ -140,8 +140,9 @@ export function TransactionForm() {
   const plan = (data.settings.weekly?.buckets ?? []).filter((b) => b.amount > 0)
   const planIds = new Set(plan.map((b) => b.id))
   const byCat = bucketOfCategory(plan)
+  const potToBucket = weeklyPotMap(data.settings.weekly?.buckets ?? [])
   const potRank = { spending: 0, bills: 1, savings: 2 } as const
-  const activePots = data.pots.filter((p) => !p.archived).sort((a, b) => potRank[a.type] - potRank[b.type] || a.order - b.order)
+  const activePots = data.pots.filter((p) => !p.archived && !potToBucket.has(p.id)).sort((a, b) => potRank[a.type] - potRank[b.type] || a.order - b.order)
   const selectedPot = activePots.find((p) => p.id === f.potId)
   const amountCents = parseMoney(f.amount) ?? 0
   // When editing, this expense is already counted in the pot's balance
@@ -150,7 +151,7 @@ export function TransactionForm() {
   const selectedLine = weekLines.find((l) => l.bucket.id === f.weeklyId)
   // When editing, this expense is already counted in its week
   const lineBefore = selectedLine
-    ? selectedLine.left + (editing && bucketOfTx(editing, byCat, planIds) === f.weeklyId && week.transactions.some((x) => x.id === editing.id) ? editing.amount : 0)
+    ? selectedLine.left + (editing && bucketOfTx(editing, byCat, planIds, potToBucket) === f.weeklyId && week.transactions.some((x) => x.id === editing.id) ? editing.amount : 0)
     : 0
   const lineAfter = lineBefore - amountCents
   const account = data.accounts.find((a) => a.id === f.accountId)
@@ -169,7 +170,7 @@ export function TransactionForm() {
   /** Suggest where the money comes from for a category: its weekly line, else the pot last used with it. */
   function sourceFor(categoryId: string, prev?: Transaction): Partial<FormState> {
     if (prev) {
-      const b = bucketOfTx(prev, byCat, planIds)
+      const b = bucketOfTx(prev, byCat, planIds, potToBucket)
       if (b) return { weeklyId: b, potId: '' }
       if (prev.potId && !othersCard) return { weeklyId: '', potId: prev.potId }
     }
@@ -217,7 +218,13 @@ export function TransactionForm() {
       amount,
       date: f.date || todayISO(),
       categoryId: f.type === 'transfer' ? undefined : f.categoryId,
-      potId: f.type === 'transfer' || othersCard || f.weeklyId ? undefined : f.potId || undefined,
+      // Weekly money comes out of that line's own pot; someone else's card is not your money
+      potId:
+        f.type === 'transfer' || othersCard
+          ? undefined
+          : f.weeklyId
+            ? plan.find((b) => b.id === f.weeklyId)?.potId
+            : f.potId || undefined,
       weeklyId: f.type === 'expense' ? f.weeklyId : undefined,
       accountId: f.accountId,
       toAccountId: f.type === 'transfer' ? f.toAccountId : undefined,

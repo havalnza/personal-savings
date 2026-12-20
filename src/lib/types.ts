@@ -164,6 +164,8 @@ export interface WeeklyBucket {
   color: string
   amount: Cents // per week
   categoryIds: ID[] // expenses in these categories count towards this line
+  /** The pot that holds this line's money (filled on payday; weekly spending comes out of it). */
+  potId?: ID
 }
 
 export interface WeeklyPlan {
@@ -224,4 +226,4 @@ export interface AppData {
   debts: Debt[]
 }
 
-export const SCHEMA_VERSION = 5
+export const SCHEMA_VERSION = 6

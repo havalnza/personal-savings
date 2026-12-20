@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, Timer, Trash2, Users, Wallet } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { CountdownBlocks, CountdownText, startsInText, useToday } from '../components/Countdown'
+import { FundWeeklyCard } from '../components/WeeklyFunding'
 import { TransactionRow } from '../components/TransactionRow'
 import { WeekLines } from '../components/WeekLines'
 import { WeeklyAmountsForm, WeeklyAmountsSheet, needsWeeklyAmounts } from '../components/WeeklyAmounts'
@@ -75,6 +76,8 @@ export default function Weeks() {
       {!setup && buckets.length > 0 && thisWeek && (
         <CountdownBlocks end={thisWeek.end} className="mb-4" label={t('Week {n} ends in', { n: thisWeek.index + 1 })} />
       )}
+
+      {!setup && <FundWeeklyCard className="mb-4" />}
 
       {setup ? (
         <Card className="p-5">

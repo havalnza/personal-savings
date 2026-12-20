@@ -12,6 +12,7 @@ import { WeeklyAmountsForm, WeeklyAmountsSheet, needsWeeklyAmounts } from '../co
 import { parseISO } from '../lib/dates'
 import { CountdownText, useToday } from '../components/Countdown'
 import { DebtsCard } from '../components/DebtsCard'
+import { FundWeeklyCard } from '../components/WeeklyFunding'
 import { useColor, useData, useIsDark } from '../store/hooks'
 import { actions } from '../store/store'
 import { useUI } from '../store/ui'
@@ -176,6 +177,8 @@ export default function Home() {
           </Button>
         </Card>
       )}
+      {!setup && <FundWeeklyCard />}
+
       <DebtsCard />
 
       <WeeklyAmountsSheet open={amountsOpen} onClose={() => setAmountsOpen(false)} />

@@ -2,6 +2,7 @@ import { AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronRight, History, Pl
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Donut, type DonutItem } from '../components/AllocationDonut'
+import { PaydayWeeklyCard } from '../components/WeeklyFunding'
 import { Button, Card, IconBadge, Field, Input, Money, PageHeader, Select, Toggle, cx } from '../components/ui'
 import { todayISO } from '../lib/dates'
 import { computeDistribution, mergeByPot } from '../lib/distribution'
@@ -280,6 +281,13 @@ export default function Payday() {
                 <div>{tr('You’ve split {a} more than you received. Reduce an amount to continue.', { a: <Money value={-unallocated} always /> })}</div>
               </div>
             )}
+
+            <PaydayWeeklyCard
+              source={source}
+              potIdsInSplit={new Set(lines.map((l) => l.potId))}
+              free={amount - lines.filter((l) => l.kind !== 'remainder').reduce((s, l) => s + l.computed, 0)}
+              onAdd={(add) => setExtras((x) => [...x, ...add.map((a) => ({ key: uid('x'), potId: a.potId, amount: centsToInput(a.amount) }))])}
+            />
 
             <Card className="p-2">
               {lines.map((l, i) => {

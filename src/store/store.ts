@@ -83,6 +83,33 @@ function translateData(d: AppData, to: 'en' | 'ar'): AppData {
   }
 }
 
+/**
+ * Every weekly plan line gets its own spending pot with the same name, icon and colour.
+ * Payday can then send money to it, and weekly spending comes out of it.
+ */
+export function withWeeklyPots(d: AppData): AppData {
+  const buckets = d.settings.weekly?.buckets ?? []
+  if (!buckets.length) return d
+  let pots = d.pots
+  let changed = false
+  const next = buckets.map((b) => {
+    const pot = b.potId ? pots.find((p) => p.id === b.potId) : undefined
+    if (pot) {
+      if (pot.name !== b.name || pot.icon !== b.icon || pot.color !== b.color || pot.archived) {
+        pots = pots.map((p) => (p.id === pot.id ? { ...p, name: b.name, icon: b.icon, color: b.color, archived: false, updatedAt: Date.now() } : p))
+        changed = true
+      }
+      return b
+    }
+    const id = pots.some((p) => p.id === `pot_${b.id}`) ? uid('pot') : `pot_${b.id}`
+    pots = [...pots, { id, name: b.name, icon: b.icon, color: b.color, type: 'spending', order: pots.length, updatedAt: Date.now() }]
+    changed = true
+    return { ...b, potId: id }
+  })
+  if (!changed) return d
+  return { ...d, pots, settings: { ...d.settings, weekly: { buckets: next } } }
+}
+
 const RENAMED: Record<string, string> = {
   'Rent & Housing': 'Rent',
   'Food & Dining': 'Eating out',
@@ -157,11 +184,11 @@ export const useStore = create<StoreState>((set, get) => ({
     } catch (e) {
       console.error('Load failed', e)
     }
-    let data = loaded ? migrate(loaded) : sampleData()
+    let data = withWeeklyPots(loaded ? migrate(loaded) : sampleData())
     const auto = runAutomations(data)
     data = auto.data
     set({ data, ready: true })
-    if (!loaded || auto.messages.length) scheduleSave(data)
+    scheduleSave(data)
     auto.messages.forEach((m) => toast(m))
   },
   commit(fn, undo) {
@@ -301,7 +328,7 @@ export const actions = {
 
   // Accounts
   saveWeeklyPlan(plan: WeeklyPlan) {
-    commit((d) => ({ ...d, settings: { ...d.settings, weekly: plan } }), 'Weekly plan saved')
+    commit((d) => withWeeklyPots({ ...d, settings: { ...d.settings, weekly: plan } }), 'Weekly plan saved')
   },
   saveAccount(a: Account) {
     commit((d) => ({ ...d, accounts: upsert(d.accounts, a) }))
@@ -344,6 +371,21 @@ export const actions = {
     )
   },
 
+  /** Move money from your balance (not in a pot) into the weekly lines' pots. */
+  fundWeekly(moves: { potId: ID; amount: number }[]) {
+    const date = todayISO()
+    commit(
+      (d) => ({
+        ...d,
+        potTransfers: [
+          ...d.potTransfers,
+          ...moves.filter((m) => m.amount > 0).map((m) => ({ id: uid('pt'), date, fromPotId: null, toPotId: m.potId, amount: m.amount, note: t('Weekly money'), updatedAt: Date.now() })),
+        ],
+      }),
+      'Money sent to your weekly plan',
+    )
+  },
+
   // Settings
   updateSettings(patch: Partial<Settings>) {
     if (patch.theme) {
@@ -367,17 +409,17 @@ export const actions = {
   clearAll() {
     commit((d) => {
       const fresh = emptyData(d.settings.currency, d.settings.locale)
-      return translateData({ ...fresh, settings: { ...fresh.settings, theme: d.settings.theme, language: d.settings.language } }, d.settings.language ?? 'en')
+      return withWeeklyPots(translateData({ ...fresh, settings: { ...fresh.settings, theme: d.settings.theme, language: d.settings.language } }, d.settings.language ?? 'en'))
     }, t('All data cleared'))
   },
   /** Sample data is generated in the currently selected currency (amounts scaled to fit it). */
   loadSample() {
     commit((d) => {
       const sample = sampleData(new Date(), d.settings.currency, d.settings.locale)
-      return translateData({ ...sample, settings: { ...sample.settings, theme: d.settings.theme, language: d.settings.language } }, d.settings.language ?? 'en')
+      return withWeeklyPots(translateData({ ...sample, settings: { ...sample.settings, theme: d.settings.theme, language: d.settings.language } }, d.settings.language ?? 'en'))
     }, t('Sample data loaded'))
   },
   replaceAll(data: AppData) {
-    commit(() => migrate(data), 'Backup restored')
+    commit(() => withWeeklyPots(migrate(data)), 'Backup restored')
   },
 }

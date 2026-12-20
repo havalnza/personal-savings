@@ -92,10 +92,33 @@ export function bucketOfCategory(buckets: WeeklyBucket[]): Map<ID, ID> {
   return m
 }
 
+/** Pot id → weekly line id, for lines that have their own pot. */
+export function weeklyPotMap(buckets: WeeklyBucket[]): Map<ID, ID> {
+  return new Map(buckets.filter((b) => b.potId).map((b) => [b.potId!, b.id]))
+}
+
+/**
+ * How much more each weekly line's pot needs to cover the rest of this salary period
+ * (what is left in the current and coming weeks, minus what is already in the pot).
+ */
+export function weeklyFunding(data: AppData, balances: Map<ID, Cents>, today: ISODate) {
+  const weeks = weeklyReport(data, periodOf(data, today))
+  const buckets = (data.settings.weekly?.buckets ?? []).filter((b) => b.amount > 0 && b.potId)
+  return buckets.map((b) => {
+    const need = weeks
+      .filter((w) => w.end >= today)
+      .reduce((s, w) => s + Math.max(0, w.lines.find((l) => l.bucket.id === b.id)?.left ?? 0), 0)
+    const inPot = balances.get(b.potId!) ?? 0
+    return { bucket: b, potId: b.potId!, need, inPot, short: Math.max(0, need - inPot) }
+  })
+}
+
 /** Which weekly plan line an expense counts towards, if any. Money taken from a pot is not weekly money. */
-export function bucketOfTx(t: Transaction, byCat: Map<ID, ID>, bucketIds: Set<ID>): ID | undefined {
+export function bucketOfTx(t: Transaction, byCat: Map<ID, ID>, bucketIds: Set<ID>, potToBucket?: Map<ID, ID>): ID | undefined {
   if (t.type !== 'expense') return undefined
   if (t.weeklyId !== undefined) return t.weeklyId && bucketIds.has(t.weeklyId) ? t.weeklyId : undefined
+  // Taken from a weekly line's own pot
+  if (t.potId && potToBucket?.has(t.potId)) return potToBucket.get(t.potId)
   // Older records: the "Free Spending" pot was the automatic default, so it still counts
   if (t.potId && t.potId !== 'pot_free') return undefined
   return t.categoryId ? byCat.get(t.categoryId) : undefined
@@ -105,6 +128,7 @@ export function weeklyReport(data: AppData, period: Period): WeekReport[] {
   const buckets = data.settings.weekly?.buckets ?? []
   const byCat = bucketOfCategory(buckets)
   const bucketIds = new Set(buckets.map((b) => b.id))
+  const potToBucket = weeklyPotMap(buckets)
   const holders = new Map(data.accounts.filter((a) => a.holder).map((a) => [a.id, a.holder!]))
   const weeks = periodWeeks(period)
   const spent = weeks.map(() => new Map<ID, Cents>())
@@ -113,7 +137,7 @@ export function weeklyReport(data: AppData, period: Period): WeekReport[] {
 
   for (const t of data.transactions) {
     if (t.type !== 'expense' || t.date < period.start || t.date > period.end) continue
-    const b = bucketOfTx(t, byCat, bucketIds)
+    const b = bucketOfTx(t, byCat, bucketIds, potToBucket)
     if (!b) continue
     const w = weeks.findIndex((x) => t.date >= x.start && t.date <= x.end)
     if (w < 0) continue
