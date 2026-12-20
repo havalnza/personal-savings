@@ -81,6 +81,7 @@ function DebtRow({ debt, onClick }: { debt: Debt; onClick: () => void }) {
   const left = debtLeft(debt)
   const paid = debtPaid(debt)
   const overdue = left > 0 && debt.dueDate && debt.dueDate < todayISO()
+  const pot = useData().pots.find((p) => p.id === debt.potId)
   return (
     <button type="button" onClick={onClick} className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-start transition hover:bg-elev">
       <span className={cx('flex size-10 shrink-0 items-center justify-center rounded-full', lent ? 'bg-good-soft text-good' : 'bg-bad-soft text-bad')}>
@@ -94,6 +95,7 @@ function DebtRow({ debt, onClick }: { debt: Debt; onClick: () => void }) {
         <span className="mt-0.5 flex items-baseline justify-between gap-2 text-xs text-muted">
           <span className="truncate">
             {t(lent ? 'You lent' : 'You borrowed')} · {format(parseISO(debt.date), 'd MMM')}
+            {pot && ` · ${t(lent ? 'from {pot}' : 'into {pot}', { pot: pot.name })}`}
             {left > 0 && debt.dueDate && (
               <span className={cx(overdue && 'font-medium text-bad')}> · {overdue ? t('Overdue') : t('Pay back by {date}', { date: format(parseISO(debt.dueDate), 'd MMM') })}</span>
             )}
@@ -118,6 +120,7 @@ function DebtDetail({ debt, onClose }: { debt?: Debt; onClose: () => void }) {
   const lent = debt.direction === 'lent'
   const left = debtLeft(debt)
   const paid = debtPaid(debt)
+  const potName = (id?: string) => (id ? data.pots.find((p) => p.id === id)?.name : undefined) ?? t('No pot')
   const account = (id?: string) => (id ? data.accounts.find((a) => a.id === id)?.name : undefined) ?? t('Not from my accounts')
 
   const remove = async () => {
@@ -126,7 +129,7 @@ function DebtDetail({ debt, onClose }: { debt?: Debt; onClose: () => void }) {
       onClose()
     }
   }
-  const settle = () => actions.addDebtPayment(debt.id, { id: `dp_${Date.now()}`, date: todayISO(), amount: left, accountId: debt.accountId })
+  const settle = () => actions.addDebtPayment(debt.id, { id: `dp_${Date.now()}`, date: todayISO(), amount: left, accountId: debt.accountId, potId: debt.potId })
 
   return (
     <>
@@ -144,6 +147,7 @@ function DebtDetail({ debt, onClose }: { debt?: Debt; onClose: () => void }) {
           <dl className="space-y-2 text-sm">
             <Row label={lent ? 'You lent' : 'You borrowed'}>{day(debt.date)}</Row>
             <Row label={lent ? 'The money came from' : 'The money went into'}>{account(debt.accountId)}</Row>
+            <Row label={lent ? 'Taken from pot' : 'Put in pot'}>{potName(debt.potId)}</Row>
             {debt.dueDate && <Row label="Pay back by">{day(debt.dueDate)}</Row>}
             {debt.note && <Row label="Note">{debt.note}</Row>}
           </dl>
@@ -165,7 +169,7 @@ function DebtDetail({ debt, onClose }: { debt?: Debt; onClose: () => void }) {
                   <div key={p.id} className="flex items-center gap-3 px-3 py-2">
                     <div className="min-w-0 flex-1">
                       <Money value={p.amount} className="text-sm font-semibold" />
-                      <div className="text-xs text-muted">{day(p.date)} · {account(p.accountId)}</div>
+                      <div className="text-xs text-muted">{day(p.date)} · {account(p.accountId)}{p.potId ? ` · ${potName(p.potId)}` : ''}</div>
                     </div>
                     <IconButton label={t('Delete')} className="hover:text-bad" onClick={() => actions.deleteDebtPayment(debt.id, p.id)}>
                       <Trash2 size={15} />

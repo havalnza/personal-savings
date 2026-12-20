@@ -227,6 +227,11 @@ export const actions = {
         ...d,
         pots: d.pots.filter((p) => p.id !== id),
         transactions: d.transactions.map((t) => (t.potId === id ? { ...t, potId: undefined } : t)),
+        debts: d.debts.map((x) => ({
+          ...x,
+          potId: x.potId === id ? undefined : x.potId,
+          payments: x.payments.map((p) => (p.potId === id ? { ...p, potId: undefined } : p)),
+        })),
         incomeSources: d.incomeSources.map((s) => ({ ...s, rules: s.rules.filter((r) => r.potId !== id) })),
         recurring: d.recurring.map((r) => (r.potId === id ? { ...r, potId: undefined } : r)),
       }),

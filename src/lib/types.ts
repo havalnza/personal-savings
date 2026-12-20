@@ -177,6 +177,8 @@ export interface DebtPayment {
   amount: Cents
   /** Your account the repayment came into (lent) or went out of (borrowed). Empty = balance not changed. */
   accountId?: ID
+  /** Pot the repayment went back into (lent) or was paid from (borrowed). */
+  potId?: ID
 }
 
 export interface Debt extends BaseRecord {
@@ -186,6 +188,8 @@ export interface Debt extends BaseRecord {
   date: ISODate
   /** Your account the money left (lent) or went into (borrowed). Empty = balance not changed. */
   accountId?: ID
+  /** Pot the money was taken from (lent) or put into (borrowed). Empty = no pot. */
+  potId?: ID
   dueDate?: ISODate
   note?: string
   payments: DebtPayment[]

@@ -57,6 +57,12 @@ export function potBalances(data: AppData, upTo?: ISODate): Map<ID, Cents> {
     add(pt.fromPotId, -pt.amount)
     add(pt.toPotId, pt.amount)
   }
+  // Lending from a pot takes money out of it; borrowing into a pot adds to it; repayments reverse that
+  for (const d of data.debts ?? []) {
+    const sign = d.direction === 'lent' ? -1 : 1
+    if (!(upTo && d.date > upTo)) add(d.potId, sign * d.amount)
+    for (const p of d.payments) if (!(upTo && p.date > upTo)) add(p.potId, -sign * p.amount)
+  }
   const others = othersAccountIds(data)
   for (const t of data.transactions) {
     if (!t.potId || (upTo && t.date > upTo) || others.has(t.accountId)) continue

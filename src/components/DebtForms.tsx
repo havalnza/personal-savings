@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { potBalances } from '../lib/ledger'
 import { todayISO } from '../lib/dates'
 import { debtLeft, debtPeople } from '../lib/debts'
 import { t } from '../lib/i18n'
@@ -6,9 +7,9 @@ import { iconFor } from '../lib/icons'
 import { uid } from '../lib/id'
 import { centsToInput, currencySymbol, parseMoney } from '../lib/money'
 import type { Debt } from '../lib/types'
-import { useData } from '../store/hooks'
+import { useColor, useData, useMoney } from '../store/hooks'
 import { actions } from '../store/store'
-import { Button, Field, Input, Segmented, Sheet, cx } from './ui'
+import { Button, Field, IconBadge, Input, Segmented, Sheet, cx } from './ui'
 
 const chip = (active: boolean) =>
   cx('inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition', active ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line text-muted hover:bg-elev')
@@ -28,6 +29,60 @@ function AccountChips({ value, onChange }: { value: string; onChange: (id: strin
         )
       })}
       <button type="button" className={chip(value === '')} onClick={() => onChange('')}>{t("Don't change my balance")}</button>
+    </div>
+  )
+}
+
+/** Pick the pot the money comes out of or goes into (or no pot). */
+function PotChips({ value, onChange, label, amount, out }: { value: string; onChange: (id: string) => void; label: string; amount: number; out: boolean }) {
+  const data = useData()
+  const fmt = useMoney()
+  const color = useColor()
+  const balances = useMemo(() => potBalances(data), [data])
+  const rank = { spending: 0, bills: 1, savings: 2 } as const
+  const pots = data.pots.filter((p) => !p.archived).sort((a, b) => rank[a.type] - rank[b.type] || a.order - b.order)
+  const sel = pots.find((p) => p.id === value)
+  const before = sel ? balances.get(sel.id) ?? 0 : 0
+  const after = before + (out ? -amount : amount)
+  return (
+    <div>
+      <div className="mb-2 text-[13px] font-medium text-muted">{t(label)}</div>
+      <div className="grid grid-cols-2 gap-2">
+        {pots.map((p) => {
+          const active = value === p.id
+          const bal = balances.get(p.id) ?? 0
+          return (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onChange(p.id)}
+              className={cx('flex cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 text-start transition', active ? 'border-accent bg-accent-soft ring-1 ring-accent' : 'border-line hover:bg-elev')}
+            >
+              <IconBadge icon={p.icon} color={color(p.color)} size={30} />
+              <span className="min-w-0 flex-1">
+                <span className={cx('block truncate text-[13px] font-medium', active && 'text-accent-ink')}>{p.name}</span>
+                <span className={cx('block truncate text-[11px]', bal < 0 ? 'text-bad' : 'text-faint')}>{fmt(bal)}</span>
+              </span>
+            </button>
+          )
+        })}
+        <button
+          type="button"
+          aria-pressed={!value}
+          onClick={() => onChange('')}
+          className={cx('flex cursor-pointer items-center justify-center rounded-xl border border-dashed px-2.5 py-2 text-[13px] font-medium transition', !value ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line text-muted hover:bg-elev')}
+        >
+          {t('No pot')}
+        </button>
+      </div>
+      {sel && amount > 0 && (
+        <p className={cx('mt-2 text-xs', after < 0 ? 'font-medium text-bad' : 'text-muted')}>
+          {after < 0 && out
+            ? t('Not enough in {name}: only {a} left', { name: sel.name, a: fmt(before) })
+            : t('After this, {name} will have {a} left', { name: sel.name, a: fmt(after) })}
+        </p>
+      )}
     </div>
   )
 }
@@ -53,15 +108,15 @@ function AmountInput({ value, onChange, autoFocus }: { value: string; onChange: 
 export function DebtForm({ open, onClose, debt }: { open: boolean; onClose: () => void; debt?: Debt }) {
   const data = useData()
   const defaultAccount = data.accounts.find((a) => !a.holder && a.type === 'cash')?.id ?? data.accounts.find((a) => !a.holder)?.id ?? ''
-  const [f, setF] = useState({ direction: 'lent' as Debt['direction'], person: '', amount: '', date: todayISO(), accountId: defaultAccount, dueDate: '', note: '' })
+  const [f, setF] = useState({ direction: 'lent' as Debt['direction'], person: '', amount: '', date: todayISO(), accountId: defaultAccount, potId: '', dueDate: '', note: '' })
   const [error, setError] = useState('')
   useEffect(() => {
     if (!open) return
     setError('')
     setF(
       debt
-        ? { direction: debt.direction, person: debt.person, amount: centsToInput(debt.amount), date: debt.date, accountId: debt.accountId ?? '', dueDate: debt.dueDate ?? '', note: debt.note ?? '' }
-        : { direction: 'lent', person: '', amount: '', date: todayISO(), accountId: defaultAccount, dueDate: '', note: '' },
+        ? { direction: debt.direction, person: debt.person, amount: centsToInput(debt.amount), date: debt.date, accountId: debt.accountId ?? '', potId: debt.potId ?? '', dueDate: debt.dueDate ?? '', note: debt.note ?? '' }
+        : { direction: 'lent', person: '', amount: '', date: todayISO(), accountId: defaultAccount, potId: '', dueDate: '', note: '' },
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
@@ -84,6 +139,7 @@ export function DebtForm({ open, onClose, debt }: { open: boolean; onClose: () =
       amount,
       date: f.date || todayISO(),
       accountId: f.accountId || undefined,
+      potId: f.potId || undefined,
       dueDate: f.dueDate || undefined,
       note: f.note.trim() || undefined,
       payments: debt?.payments ?? [],
@@ -133,6 +189,13 @@ export function DebtForm({ open, onClose, debt }: { open: boolean; onClose: () =
           <AccountChips value={f.accountId} onChange={(accountId) => set({ accountId })} />
           <p className="mt-2 text-xs text-faint">{t('This is not counted as spending or income. It only changes the balance of the account you pick.')}</p>
         </div>
+        <PotChips
+          label={lent ? 'Which pot is this money from?' : 'Which pot should this money go into?'}
+          value={f.potId}
+          onChange={(potId) => set({ potId })}
+          amount={parseMoney(f.amount) ?? 0}
+          out={lent}
+        />
         <Field label="Pay back by (optional)">
           <Input type="date" value={f.dueDate} onChange={(e) => set({ dueDate: e.target.value })} />
         </Field>
@@ -149,9 +212,11 @@ export function PaymentForm({ open, onClose, debt }: { open: boolean; onClose: (
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(todayISO())
   const [accountId, setAccountId] = useState('')
+  const [potId, setPotId] = useState('')
   const [error, setError] = useState('')
   useEffect(() => {
     if (!open || !debt) return
+    setPotId(debt.potId ?? '')
     setAmount(centsToInput(debtLeft(debt)))
     setDate(todayISO())
     setAccountId(debt.accountId ?? '')
@@ -165,7 +230,7 @@ export function PaymentForm({ open, onClose, debt }: { open: boolean; onClose: (
     const v = parseMoney(amount)
     if (!v || v <= 0) return setError(t('Enter an amount'))
     if (v > left) return setError(t('That is more than what is left'))
-    actions.addDebtPayment(debt.id, { id: uid('dp'), date: date || todayISO(), amount: v, accountId: accountId || undefined })
+    actions.addDebtPayment(debt.id, { id: uid('dp'), date: date || todayISO(), amount: v, accountId: accountId || undefined, potId: potId || undefined })
     onClose()
   }
 
@@ -192,6 +257,13 @@ export function PaymentForm({ open, onClose, debt }: { open: boolean; onClose: (
           <div className="mb-2 text-[13px] font-medium text-muted">{t(lent ? 'The money went into' : 'The money came from')}</div>
           <AccountChips value={accountId} onChange={setAccountId} />
         </div>
+        <PotChips
+          label={lent ? 'Which pot should this money go into?' : 'Which pot is this money from?'}
+          value={potId}
+          onChange={setPotId}
+          amount={parseMoney(amount) ?? 0}
+          out={!lent}
+        />
       </div>
     </Sheet>
   )

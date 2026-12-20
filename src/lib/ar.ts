@@ -707,4 +707,11 @@ export const AR: Record<string, string> = {
   'This is more than what is left in {name} this week ({a})': 'هذا أكثر من المتبقي في {name} هذا الأسبوع ({a})',
   'None of these': 'لا شيء منها',
   'Your weekly money is not touched.': 'مالك الأسبوعي لا يتأثر.',
+  // Debts and pots
+  'Which pot should this money go into?': 'في أي حصالة يوضع هذا المال؟',
+  'Taken from pot': 'أُخذ من حصالة',
+  'Put in pot': 'وُضع في حصالة',
+  'into {pot}': 'إلى {pot}',
+  'Lent to {name}': 'أقرضت {name}',
+  'Borrowed from {name}': 'اقترضت من {name}',
 }

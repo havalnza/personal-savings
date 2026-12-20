@@ -57,6 +57,14 @@ export default function PotDetail() {
       const cat = tx.categoryId ? cats.get(tx.categoryId) : undefined
       out.push({ key: tx.id, date: tx.date, label: tx.merchant || cat?.name || t('Transaction'), sub: `${cat?.name ?? ''}`, amount: tx.type === 'expense' ? -tx.amount : tx.amount, icon: tx.type === 'expense' ? 'out' : 'in', onClick: () => openTx({ tx }) })
     }
+    for (const d of data.debts ?? []) {
+      const lent = d.direction === 'lent'
+      if (d.potId === pot.id)
+        out.push({ key: d.id, date: d.date, label: t(lent ? 'Lent to {name}' : 'Borrowed from {name}', { name: d.person }), sub: t('Debts'), amount: lent ? -d.amount : d.amount, icon: lent ? 'out' : 'in', onClick: () => nav('/debts') })
+      for (const p of d.payments)
+        if (p.potId === pot.id)
+          out.push({ key: p.id, date: p.date, label: t(lent ? '{name} paid you back' : 'You paid {name} back', { name: d.person }), sub: t('Debts'), amount: lent ? p.amount : -p.amount, icon: lent ? 'in' : 'out', onClick: () => nav('/debts') })
+    }
     return out.sort((a, b) => b.date.localeCompare(a.date))
   }, [data, pot, nav, openTx])
 
