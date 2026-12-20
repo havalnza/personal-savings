@@ -121,6 +121,7 @@ export function emptyData(currency = DEFAULT_CURRENCY.currency, locale = DEFAULT
     potTransfers: [],
     recurring: [],
     debts: [],
+    weekBorrows: [],
   }
 }
 
@@ -213,6 +214,7 @@ export function sampleData(today = new Date(), currency = DEFAULT_CURRENCY.curre
     ],
     recurring: [],
     debts: [],
+    weekBorrows: [],
   }
 
   const firstOn = (day: number) => {

@@ -79,7 +79,7 @@ function translateData(d: AppData, to: 'en' | 'ar'): AppData {
     accounts: d.accounts.map((a) => ({ ...tn(a), holder: a.holder ? translateName(a.holder, to) : a.holder })),
     incomeSources: d.incomeSources.map(tn),
     recurring: d.recurring.map(tn),
-    settings: { ...d.settings, weekly: d.settings.weekly && { buckets: d.settings.weekly.buckets.map(tn) } },
+    settings: { ...d.settings, weekly: d.settings.weekly && { ...d.settings.weekly, buckets: d.settings.weekly.buckets.map(tn) } },
   }
 }
 
@@ -107,7 +107,7 @@ export function withWeeklyPots(d: AppData): AppData {
     return { ...b, potId: id }
   })
   if (!changed) return d
-  return { ...d, pots, settings: { ...d.settings, weekly: { buckets: next } } }
+  return { ...d, pots, settings: { ...d.settings, weekly: { ...d.settings.weekly, buckets: next } } }
 }
 
 const RENAMED: Record<string, string> = {
@@ -157,6 +157,8 @@ function migrate(d: AppData): AppData {
     incomeSources: (d.incomeSources ?? base.incomeSources).map((s) => withIcon(s, 'work')),
     // v5: debts (money lent and borrowed)
     debts: d.debts ?? [],
+    // v7: borrowing between weeks
+    weekBorrows: d.weekBorrows ?? [],
   }
 }
 
@@ -328,7 +330,7 @@ export const actions = {
 
   // Accounts
   saveWeeklyPlan(plan: WeeklyPlan) {
-    commit((d) => withWeeklyPots({ ...d, settings: { ...d.settings, weekly: plan } }), 'Weekly plan saved')
+    commit((d) => withWeeklyPots({ ...d, settings: { ...d.settings, weekly: { carryOver: d.settings.weekly?.carryOver, ...plan } } }), 'Weekly plan saved')
   },
   saveAccount(a: Account) {
     commit((d) => ({ ...d, accounts: upsert(d.accounts, a) }))
@@ -369,6 +371,33 @@ export const actions = {
       (d) => ({ ...d, debts: d.debts.map((x) => (x.id === debtId ? stamp({ ...x, payments: x.payments.filter((p) => p.id !== paymentId) }) : x)) }),
       'Payment deleted',
     )
+  },
+
+  /** Give one week of a weekly line more money: from a later week, or from another pot. */
+  borrowForWeek(input: { bucketId: ID; toWeek: string; fromWeek?: string; fromPotId?: ID; amount: number }) {
+    commit((d) => {
+      const bucket = d.settings.weekly?.buckets.find((b) => b.id === input.bucketId)
+      if (!bucket || input.amount <= 0) return d
+      const date = todayISO()
+      let potTransfers = d.potTransfers
+      let potTransferId: ID | undefined
+      if (input.fromPotId && bucket.potId) {
+        potTransferId = uid('pt')
+        potTransfers = [...potTransfers, { id: potTransferId, date, fromPotId: input.fromPotId, toPotId: bucket.potId, amount: input.amount, note: bucket.name, updatedAt: Date.now() }]
+      }
+      const borrow = { id: uid('wb'), bucketId: input.bucketId, toWeek: input.toWeek, fromWeek: input.fromWeek, fromPotId: input.fromPotId, potTransferId, amount: input.amount, date, updatedAt: Date.now() }
+      return { ...d, potTransfers, weekBorrows: [...(d.weekBorrows ?? []), borrow] }
+    }, input.fromWeek ? 'Borrowed from next week' : 'Money moved')
+  },
+  deleteBorrow(id: ID) {
+    commit((d) => {
+      const br = d.weekBorrows.find((x) => x.id === id)
+      return {
+        ...d,
+        weekBorrows: d.weekBorrows.filter((x) => x.id !== id),
+        potTransfers: br?.potTransferId ? d.potTransfers.filter((p) => p.id !== br.potTransferId) : d.potTransfers,
+      }
+    }, 'Borrowing undone')
   },
 
   /** Move money from your balance (not in a pot) into the weekly lines' pots. */

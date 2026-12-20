@@ -171,7 +171,7 @@ export default function Home() {
             <Timer size={13} />
             <CountdownText end={stats.week.end} />
           </div>
-          <WeekLines lines={stats.week.lines} compact />
+          <WeekLines lines={stats.week.lines} compact canBorrow lastWeek={stats.week.index === 3} />
           <Button size="sm" variant="ghost" className="mt-3 w-full" onClick={() => setAmountsOpen(true)}>
             <Pencil size={14} /> {t('Change amounts')}
           </Button>

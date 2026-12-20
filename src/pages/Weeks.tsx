@@ -5,7 +5,7 @@ import { FundWeeklyCard } from '../components/WeeklyFunding'
 import { TransactionRow } from '../components/TransactionRow'
 import { WeekLines } from '../components/WeekLines'
 import { WeeklyAmountsForm, WeeklyAmountsSheet, needsWeeklyAmounts } from '../components/WeeklyAmounts'
-import { Button, Card, Empty, Field, IconButton, Input, Money, PageHeader, Sheet, cx } from '../components/ui'
+import { Button, Card, Empty, Field, IconButton, Input, Money, PageHeader, Sheet, Toggle, cx } from '../components/ui'
 import { format, monthLabel, parseISO } from '../lib/dates'
 import { uid } from '../lib/id'
 import { centsToInput, parseMoney } from '../lib/money'
@@ -29,7 +29,7 @@ export default function Weeks() {
   const [amountsOpen, setAmountsOpen] = useState(false)
   const setup = needsWeeklyAmounts(data)
   const period: Period = useMemo(() => periodOf(data, anchor), [data, anchor])
-  const weeks = useMemo(() => weeklyReport(data, period), [data, period])
+  const weeks = useMemo(() => weeklyReport(data, period, today), [data, period, today])
   const go = (dir: 1 | -1) => setAnchor(shiftPeriod(data, period, dir).start)
   const periodLabel = period.salary
     ? `${format(parseISO(period.start), 'd MMM')} – ${format(parseISO(period.end), 'd MMM yyyy')}`
@@ -44,7 +44,8 @@ export default function Weeks() {
     [data.categories, data.pots, data.accounts],
   )
   const thisWeek = weeks.find((w) => today >= w.start && today <= w.end)
-  const monthPlan = buckets.reduce((s, b) => s + b.amount * 4, 0)
+  // Plan for the month: weekly amounts plus money added from pots (borrowing and carry-over only move money between weeks)
+  const monthPlan = weeks.reduce((s, w) => s + w.lines.reduce((x, l) => x + l.bucket.amount + l.changes.filter((c) => c.kind === 'pot').reduce((y, c) => y + c.amount, 0), 0), 0)
   const monthSpent = weeks.reduce((s, w) => s + w.lines.reduce((x, l) => x + l.spent, 0), 0)
 
   return (
@@ -78,6 +79,17 @@ export default function Weeks() {
       )}
 
       {!setup && <FundWeeklyCard className="mb-4" />}
+
+      {!setup && buckets.length > 0 && (
+        <Card className="mb-4 px-4 py-1">
+          <Toggle
+            checked={!!data.settings.weekly?.carryOver}
+            onChange={(carryOver) => actions.saveWeeklyPlan({ buckets, carryOver })}
+            label="Move leftover money to the next week"
+            description="When a week ends with money left, the next week gets it too"
+          />
+        </Card>
+      )}
 
       {setup ? (
         <Card className="p-5">
@@ -147,7 +159,7 @@ function WeekCard({ week, today, maps }: { week: WeekReport; today: string; maps
         </div>
       )}
 
-      <WeekLines lines={week.lines} />
+      <WeekLines lines={week.lines} canBorrow={now} lastWeek={week.index === 3} />
 
       {week.byOthers.length > 0 && (
         <div className="mt-4 flex items-start gap-2 rounded-xl bg-elev px-3 py-2 text-xs text-muted">

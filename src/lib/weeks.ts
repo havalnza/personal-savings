@@ -46,10 +46,10 @@ export function periodOf(data: AppData, date: ISODate): Period {
     const [y, m] = key.split('-').map(Number)
     return { start: `${key}-01`, end: `${key}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`, salary: false }
   }
-  // Usual pay day on or before the date, or the actual salary if it came in up to 6 days early
+  // Usual pay day on or before the date, or the actual salary if it came in up to 15 days early
   const scheduled = toISO(prevPayDate(sal.payDay, parseISO(date)))
   const lastRecorded = [...sal.recorded].reverse().find((d) => d <= date)
-  const start = lastRecorded && lastRecorded >= shift(scheduled, -6) ? lastRecorded : scheduled
+  const start = lastRecorded && lastRecorded >= shift(scheduled, -15) ? lastRecorded : scheduled
   // Ends the day before the next salary (recorded, or expected on the usual pay day)
   const nextRecorded = sal.recorded.find((d) => d > start)
   const nextScheduled = toISO(nextPayDate(sal.payDay, parseISO(shift(start, 10))))
@@ -74,6 +74,20 @@ export interface BucketWeek {
   bucket: WeeklyBucket
   spent: Cents
   left: Cents // negative = over
+  /** This week's money for the line: the weekly amount plus or minus borrowing and carry-over. */
+  amount: Cents
+  /** Why the amount differs from the usual weekly amount. */
+  changes: LineChange[]
+}
+
+export interface LineChange {
+  /** Borrow record id; undefined for carry-over (which can't be undone by itself). */
+  id?: ID
+  kind: 'borrowed' | 'lent' | 'pot' | 'carry'
+  amount: Cents // positive = more money this week
+  /** Week number (1-4) on the other side, for borrowed/lent/carry. */
+  otherWeek?: number
+  potId?: ID
 }
 
 export interface WeekReport extends Week {
@@ -124,7 +138,7 @@ export function bucketOfTx(t: Transaction, byCat: Map<ID, ID>, bucketIds: Set<ID
   return t.categoryId ? byCat.get(t.categoryId) : undefined
 }
 
-export function weeklyReport(data: AppData, period: Period): WeekReport[] {
+export function weeklyReport(data: AppData, period: Period, today: ISODate = toISO(new Date())): WeekReport[] {
   const buckets = data.settings.weekly?.buckets ?? []
   const byCat = bucketOfCategory(buckets)
   const bucketIds = new Set(buckets.map((b) => b.id))
@@ -147,12 +161,38 @@ export function weeklyReport(data: AppData, period: Period): WeekReport[] {
     if (h) others[w].set(h, (others[w].get(h) ?? 0) + t.amount)
   }
 
+  const weekOf = (d: ISODate) => weeks.findIndex((x) => d >= x.start && d <= x.end)
+  const changes = weeks.map(() => new Map<ID, LineChange[]>())
+  const addChange = (w: number, bucketId: ID, c: LineChange) => {
+    const m = changes[w]
+    m.set(bucketId, [...(m.get(bucketId) ?? []), c])
+  }
+  for (const br of data.weekBorrows ?? []) {
+    if (!bucketIds.has(br.bucketId)) continue
+    const to = weekOf(br.toWeek)
+    if (to < 0) continue
+    if (br.fromWeek) {
+      const from = weekOf(br.fromWeek)
+      if (from < 0) continue
+      addChange(to, br.bucketId, { id: br.id, kind: 'borrowed', amount: br.amount, otherWeek: from + 1 })
+      addChange(from, br.bucketId, { id: br.id, kind: 'lent', amount: -br.amount, otherWeek: to + 1 })
+    } else addChange(to, br.bucketId, { id: br.id, kind: 'pot', amount: br.amount, potId: br.fromPotId })
+  }
+
+  const carry = !!data.settings.weekly?.carryOver
+  const prevLeft = new Map<ID, Cents>()
   return weeks.map((w, i) => {
     const lines = buckets.map((bucket) => {
       const s = spent[i].get(bucket.id) ?? 0
-      return { bucket, spent: s, left: bucket.amount - s }
+      const ch = [...(changes[i].get(bucket.id) ?? [])]
+      // Carry over what was left in last week, once that week has finished
+      const pl = prevLeft.get(bucket.id) ?? 0
+      if (carry && i > 0 && weeks[i - 1].end < today && pl > 0) ch.unshift({ kind: 'carry', amount: pl, otherWeek: i })
+      const amount = bucket.amount + ch.reduce((x, c) => x + c.amount, 0)
+      return { bucket, spent: s, left: amount - s, amount, changes: ch }
     })
-    const amount = lines.reduce((s, l) => s + l.bucket.amount, 0)
+    for (const l of lines) prevLeft.set(l.bucket.id, l.left)
+    const amount = lines.reduce((s, l) => s + l.amount, 0)
     const sp = lines.reduce((s, l) => s + l.spent, 0)
     return {
       ...w,

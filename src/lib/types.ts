@@ -170,6 +170,25 @@ export interface WeeklyBucket {
 
 export interface WeeklyPlan {
   buckets: WeeklyBucket[]
+  /** Money left at the end of a week moves to the next week of the same month. */
+  carryOver?: boolean
+}
+
+/**
+ * Extra money for one week of a weekly line: borrowed from a later week of the same line
+ * (that week gets less), or taken from another pot (moved into the line's pot).
+ */
+export interface WeekBorrow extends BaseRecord {
+  bucketId: ID
+  /** A day in the week that gets the money (its first day). */
+  toWeek: ISODate
+  /** A day in the week the money is borrowed from. */
+  fromWeek?: ISODate
+  /** Or: the pot the money came from. */
+  fromPotId?: ID
+  potTransferId?: ID
+  amount: Cents
+  date: ISODate
 }
 
 /** Money you lent to someone (they owe you) or borrowed from someone (you owe them). */
@@ -224,6 +243,7 @@ export interface AppData {
   potTransfers: PotTransfer[]
   recurring: Recurring[]
   debts: Debt[]
+  weekBorrows: WeekBorrow[]
 }
 
-export const SCHEMA_VERSION = 6
+export const SCHEMA_VERSION = 7
