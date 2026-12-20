@@ -6,6 +6,7 @@ import { uid } from '../lib/id'
 import { compressImage } from '../lib/image'
 import { centsToInput, currencySymbol, parseMoney } from '../lib/money'
 import { potBalances } from '../lib/ledger'
+import { bucketOfCategory, bucketOfTx, currentWeek } from '../lib/weeks'
 import type { Frequency, PaymentMethod, Recurring, Transaction, TxType } from '../lib/types'
 import { useColor, useData, useMoney } from '../store/hooks'
 import { actions } from '../store/store'
@@ -32,6 +33,8 @@ interface FormState {
   amount: string
   categoryId: string
   potId: string
+  /** Weekly plan line the money comes from; '' = not weekly money */
+  weeklyId: string
   accountId: string
   toAccountId: string
   date: string
@@ -54,10 +57,15 @@ export function TransactionForm() {
   const [more, setMore] = useState(false)
   /** True once a pot was picked on purpose (or the form was opened from a pot), so category doesn't change it. */
   const [potPicked, setPotPicked] = useState(false)
+  /** Editing: the user changed where the money comes from (otherwise keep it exactly as it was). */
+  const [sourceChanged, setSourceChanged] = useState(false)
 
   useEffect(() => {
     if (!txForm.open) return
     const t = txForm.tx
+    const plan = (data.settings.weekly?.buckets ?? []).filter((b) => b.amount > 0)
+    const bucketIds = new Set(plan.map((b) => b.id))
+    const txBucket = t ? bucketOfTx(t, bucketOfCategory(plan), bucketIds) ?? '' : ''
     const defaultPot = data.pots.find((p) => (p.id === 'pot_free' || p.name.toLowerCase().includes('free')) && !p.archived) ?? data.pots.find((p) => p.type === 'spending')
     setF(
       t
@@ -65,7 +73,8 @@ export function TransactionForm() {
             type: t.type,
             amount: centsToInput(t.amount),
             categoryId: t.categoryId ?? '',
-            potId: t.potId ?? '',
+            potId: txBucket ? '' : t.potId ?? '',
+            weeklyId: txBucket,
             accountId: t.accountId,
             toAccountId: t.toAccountId ?? data.accounts.find((a) => a.id !== t.accountId)?.id ?? '',
             date: t.date,
@@ -79,7 +88,9 @@ export function TransactionForm() {
             type: txForm.type ?? 'expense',
             amount: '',
             categoryId: '',
-            potId: txForm.potId ?? (txForm.type === 'income' ? '' : defaultPot?.id ?? ''),
+            // New expense: weekly money by default (if you have a plan), else the default pot
+            potId: txForm.potId ?? (txForm.type === 'income' || plan.length ? '' : defaultPot?.id ?? ''),
+            weeklyId: txForm.potId || txForm.type === 'income' ? '' : plan[0]?.id ?? '',
             accountId: (data.accounts.find((a) => !a.holder) ?? data.accounts[0])?.id ?? '',
             toAccountId: data.accounts.filter((a) => !a.holder)[1]?.id ?? data.accounts[1]?.id ?? '',
             date: todayISO(),
@@ -93,6 +104,7 @@ export function TransactionForm() {
     setShowAllCats(false)
     setMore(false)
     setPotPicked(!!txForm.potId || !!txForm.tx)
+    setSourceChanged(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [txForm.open, txForm.tx])
 
@@ -106,6 +118,8 @@ export function TransactionForm() {
   }, [data.transactions])
 
   const balances = useMemo(() => potBalances(data), [data])
+  const week = useMemo(() => currentWeek(data, f?.date || todayISO()), [data, f?.date])
+  const weekLines = week.lines.filter((l) => l.bucket.amount > 0)
 
   if (!f) return null
   const set = (patch: Partial<FormState>) => setF((s) => (s ? { ...s, ...patch } : s))
@@ -118,10 +132,14 @@ export function TransactionForm() {
     const prev = merchants.get(v)
     // Known payee → reuse its category, pot and method
     if (prev && !editing && prev.type === f.type) {
-      set({ merchant: v, categoryId: prev.categoryId ?? f.categoryId, potId: prev.potId ?? f.potId, paymentMethod: prev.paymentMethod ?? f.paymentMethod })
+      const src = potPicked ? {} : sourceFor(prev.categoryId ?? f.categoryId, prev)
+      set({ merchant: v, categoryId: prev.categoryId ?? f.categoryId, paymentMethod: prev.paymentMethod ?? f.paymentMethod, ...src })
     } else set({ merchant: v })
   }
 
+  const plan = (data.settings.weekly?.buckets ?? []).filter((b) => b.amount > 0)
+  const planIds = new Set(plan.map((b) => b.id))
+  const byCat = bucketOfCategory(plan)
   const potRank = { spending: 0, bills: 1, savings: 2 } as const
   const activePots = data.pots.filter((p) => !p.archived).sort((a, b) => potRank[a.type] - potRank[b.type] || a.order - b.order)
   const selectedPot = activePots.find((p) => p.id === f.potId)
@@ -129,6 +147,12 @@ export function TransactionForm() {
   // When editing, this expense is already counted in the pot's balance
   const potBefore = (selectedPot ? balances.get(selectedPot.id) ?? 0 : 0) + (editing && editing.type === 'expense' && editing.potId === f.potId ? editing.amount : 0)
   const potAfter = potBefore - amountCents
+  const selectedLine = weekLines.find((l) => l.bucket.id === f.weeklyId)
+  // When editing, this expense is already counted in its week
+  const lineBefore = selectedLine
+    ? selectedLine.left + (editing && bucketOfTx(editing, byCat, planIds) === f.weeklyId && week.transactions.some((x) => x.id === editing.id) ? editing.amount : 0)
+    : 0
+  const lineAfter = lineBefore - amountCents
   const account = data.accounts.find((a) => a.id === f.accountId)
   const othersCard = !!account?.holder && f.type !== 'transfer'
   const payAccounts = data.accounts.filter((a) => a.id === f.accountId || (f.type === 'expense' ? a.type !== 'savings' : !a.holder))
@@ -142,12 +166,34 @@ export function TransactionForm() {
     })
   }
 
+  /** Suggest where the money comes from for a category: its weekly line, else the pot last used with it. */
+  function sourceFor(categoryId: string, prev?: Transaction): Partial<FormState> {
+    if (prev) {
+      const b = bucketOfTx(prev, byCat, planIds)
+      if (b) return { weeklyId: b, potId: '' }
+      if (prev.potId && !othersCard) return { weeklyId: '', potId: prev.potId }
+    }
+    const b = byCat.get(categoryId)
+    if (b) return { weeklyId: b, potId: '' }
+    if (othersCard) return {}
+    const last = [...data.transactions].reverse().find((t) => t.categoryId === categoryId && t.potId)
+    return last?.potId ? { weeklyId: '', potId: last.potId } : {}
+  }
+
   const onCategory = (id: string) => {
-    if (f.type === 'expense' && !editing && !othersCard && !potPicked) {
-      // Suggest the pot most recently used with this category
-      const last = [...data.transactions].reverse().find((t) => t.categoryId === id && t.potId)
-      set({ categoryId: id, potId: last?.potId ?? f.potId })
-    } else set({ categoryId: id })
+    if (f.type === 'expense' && !editing && !potPicked) set({ categoryId: id, ...sourceFor(id) })
+    else set({ categoryId: id })
+  }
+
+  const pickWeekly = (id: string) => {
+    set({ weeklyId: id, potId: '' })
+    setPotPicked(true)
+    setSourceChanged(true)
+  }
+  const pickPot = (id: string) => {
+    set({ potId: id, weeklyId: '' })
+    setPotPicked(true)
+    setSourceChanged(true)
   }
 
   const onReceipt = async (file?: File) => {
@@ -171,7 +217,8 @@ export function TransactionForm() {
       amount,
       date: f.date || todayISO(),
       categoryId: f.type === 'transfer' ? undefined : f.categoryId,
-      potId: f.type === 'transfer' || othersCard ? undefined : f.potId || undefined,
+      potId: f.type === 'transfer' || othersCard || f.weeklyId ? undefined : f.potId || undefined,
+      weeklyId: f.type === 'expense' ? f.weeklyId : undefined,
       accountId: f.accountId,
       toAccountId: f.type === 'transfer' ? f.toAccountId : undefined,
       merchant: f.merchant.trim() || undefined,
@@ -180,6 +227,10 @@ export function TransactionForm() {
       receipt: f.receipt,
       updatedAt: Date.now(),
     } as Transaction
+    if (editing && !sourceChanged && editing.type === f.type && !othersCard) {
+      tx.potId = editing.potId
+      tx.weeklyId = editing.weeklyId
+    }
     let recurring: Recurring | null = null
     if (!editing && f.repeat !== 'none' && f.type !== 'transfer') {
       const rid = uid('rec')
@@ -295,55 +346,74 @@ export function TransactionForm() {
           {error && <p className="mt-1 text-sm font-medium text-bad">{t(error)}</p>}
         </div>
 
-        {f.type === 'expense' && !othersCard && (
+        {f.type === 'expense' && (
           <div>
-            <div className="mb-2 text-[13px] font-medium text-muted">{t('Which pot is this money from?')}</div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {activePots.map((p) => {
-                const active = f.potId === p.id
-                const bal = balances.get(p.id) ?? 0
-                return (
+            <div className="mb-2 text-[13px] font-medium text-muted">{t('Which money is this from?')}</div>
+            {weekLines.length > 0 && (
+              <>
+                <div className="mb-1.5 text-[11px] font-semibold tracking-wide text-faint uppercase">{t('Weekly money (this week)')}</div>
+                <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {weekLines.map(({ bucket, left }) => (
+                    <SourceButton
+                      key={bucket.id}
+                      active={f.weeklyId === bucket.id}
+                      onClick={() => pickWeekly(bucket.id)}
+                      icon={bucket.icon}
+                      color={color(bucket.color)}
+                      name={bucket.name}
+                      sub={t('{a} left', { a: fmt(left) })}
+                      negative={left < 0}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+            {!othersCard && (
+              <>
+                {weekLines.length > 0 && <div className="mb-1.5 text-[11px] font-semibold tracking-wide text-faint uppercase">{t('Pots')}</div>}
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {activePots.map((p) => {
+                    const bal = balances.get(p.id) ?? 0
+                    return (
+                      <SourceButton
+                        key={p.id}
+                        active={!f.weeklyId && f.potId === p.id}
+                        onClick={() => pickPot(p.id)}
+                        icon={p.icon}
+                        color={color(p.color)}
+                        name={p.name}
+                        sub={fmt(bal)}
+                        negative={bal < 0}
+                      />
+                    )
+                  })}
                   <button
-                    key={p.id}
                     type="button"
-                    aria-pressed={active}
-                    onClick={() => {
-                      set({ potId: p.id })
-                      setPotPicked(true)
-                    }}
+                    aria-pressed={!f.potId && !f.weeklyId}
+                    onClick={() => pickPot('')}
                     className={cx(
-                      'flex cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 text-start transition',
-                      active ? 'border-accent bg-accent-soft ring-1 ring-accent' : 'border-line hover:bg-elev',
+                      'flex cursor-pointer items-center justify-center rounded-xl border border-dashed px-2.5 py-2 text-[13px] font-medium transition',
+                      !f.potId && !f.weeklyId ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line text-muted hover:bg-elev',
                     )}
                   >
-                    <IconBadge icon={p.icon} color={color(p.color)} size={30} />
-                    <span className="min-w-0 flex-1">
-                      <span className={cx('block truncate text-[13px] font-medium', active && 'text-accent-ink')}>{p.name}</span>
-                      <span className={cx('block truncate text-[11px]', bal < 0 ? 'text-bad' : 'text-faint')}>{fmt(bal)}</span>
-                    </span>
+                    {t('None of these')}
                   </button>
-                )
-              })}
-              <button
-                type="button"
-                aria-pressed={!f.potId}
-                onClick={() => {
-                  set({ potId: '' })
-                  setPotPicked(true)
-                }}
-                className={cx(
-                  'flex cursor-pointer items-center justify-center rounded-xl border border-dashed px-2.5 py-2 text-[13px] font-medium transition',
-                  !f.potId ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line text-muted hover:bg-elev',
-                )}
-              >
-                {t('No pot')}
-              </button>
-            </div>
-            {selectedPot && amountCents > 0 && (
+                </div>
+              </>
+            )}
+            {amountCents > 0 && selectedLine && (
+              <p className={cx('mt-2 text-xs', lineAfter < 0 ? 'font-medium text-bad' : 'text-muted')}>
+                {lineAfter < 0
+                  ? t('This is more than what is left in {name} this week ({a})', { name: selectedLine.bucket.name, a: fmt(lineBefore) })
+                  : t('After this, {name} will have {a} left this week', { name: selectedLine.bucket.name, a: fmt(lineAfter) })}
+              </p>
+            )}
+            {amountCents > 0 && !selectedLine && selectedPot && !othersCard && (
               <p className={cx('mt-2 text-xs', potAfter < 0 ? 'font-medium text-bad' : 'text-muted')}>
                 {potAfter < 0
                   ? t('Not enough in {name}: only {a} left', { name: selectedPot.name, a: fmt(potBefore) })
                   : t('After this, {name} will have {a} left', { name: selectedPot.name, a: fmt(potAfter) })}
+                {weekLines.length > 0 && ` ${t('Your weekly money is not touched.')}`}
               </p>
             )}
           </div>
@@ -510,5 +580,26 @@ export function TransactionForm() {
         )}
       </div>
     </Sheet>
+  )
+}
+
+/** One choice in "Which money is this from?": a weekly line or a pot. */
+function SourceButton({ active, onClick, icon, color, name, sub, negative }: { active: boolean; onClick: () => void; icon: string; color: string; name: string; sub: string; negative?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cx(
+        'flex cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 text-start transition',
+        active ? 'border-accent bg-accent-soft ring-1 ring-accent' : 'border-line hover:bg-elev',
+      )}
+    >
+      <IconBadge icon={icon} color={color} size={30} />
+      <span className="min-w-0 flex-1">
+        <span className={cx('block truncate text-[13px] font-medium', active && 'text-accent-ink')}>{name}</span>
+        <span className={cx('block truncate text-[11px]', negative ? 'text-bad' : 'text-faint')}>{sub}</span>
+      </span>
+    </button>
   )
 }

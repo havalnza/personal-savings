@@ -698,4 +698,13 @@ export const AR: Record<string, string> = {
   'from {pot}': 'من {pot}',
   'Spend from {name}': 'اصرف من {name}',
   'Spend': 'اصرف',
+  // Weekly money or pot
+  'Which money is this from?': 'من أي مال هذا؟',
+  'Weekly money': 'المال الأسبوعي',
+  'Weekly money (this week)': 'المال الأسبوعي (هذا الأسبوع)',
+  '{a} left this week': 'متبقٍ {a} هذا الأسبوع',
+  'After this, {name} will have {a} left this week': 'بعد هذا سيبقى في {name} {a} هذا الأسبوع',
+  'This is more than what is left in {name} this week ({a})': 'هذا أكثر من المتبقي في {name} هذا الأسبوع ({a})',
+  'None of these': 'لا شيء منها',
+  'Your weekly money is not touched.': 'مالك الأسبوعي لا يتأثر.',
 }

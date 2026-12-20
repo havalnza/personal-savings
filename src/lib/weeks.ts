@@ -4,7 +4,8 @@
  * The salary day is the day the main income was actually recorded (Payday), or its usual pay day.
  * Without a main income with a pay day, the calendar month is used (1-7, 8-14, 15-21, 22-end).
  * Every week gets the same amount for each plan line (e.g. personal cash, car gas).
- * Spending counts towards a line when its category is in that line, whoever's card paid.
+ * An expense counts towards the line it was taken from (whoever's card paid). Money taken from a pot
+ * comes out of that pot only, not out of the week.
  */
 import { addDays, nextPayDate, parseISO, prevPayDate, toISO } from './dates'
 import type { AppData, Cents, ID, ISODate, Transaction, WeeklyBucket } from './types'
@@ -91,9 +92,19 @@ export function bucketOfCategory(buckets: WeeklyBucket[]): Map<ID, ID> {
   return m
 }
 
+/** Which weekly plan line an expense counts towards, if any. Money taken from a pot is not weekly money. */
+export function bucketOfTx(t: Transaction, byCat: Map<ID, ID>, bucketIds: Set<ID>): ID | undefined {
+  if (t.type !== 'expense') return undefined
+  if (t.weeklyId !== undefined) return t.weeklyId && bucketIds.has(t.weeklyId) ? t.weeklyId : undefined
+  // Older records: the "Free Spending" pot was the automatic default, so it still counts
+  if (t.potId && t.potId !== 'pot_free') return undefined
+  return t.categoryId ? byCat.get(t.categoryId) : undefined
+}
+
 export function weeklyReport(data: AppData, period: Period): WeekReport[] {
   const buckets = data.settings.weekly?.buckets ?? []
   const byCat = bucketOfCategory(buckets)
+  const bucketIds = new Set(buckets.map((b) => b.id))
   const holders = new Map(data.accounts.filter((a) => a.holder).map((a) => [a.id, a.holder!]))
   const weeks = periodWeeks(period)
   const spent = weeks.map(() => new Map<ID, Cents>())
@@ -101,8 +112,8 @@ export function weeklyReport(data: AppData, period: Period): WeekReport[] {
   const txs: Transaction[][] = weeks.map(() => [])
 
   for (const t of data.transactions) {
-    if (t.type !== 'expense' || t.date < period.start || t.date > period.end || !t.categoryId) continue
-    const b = byCat.get(t.categoryId)
+    if (t.type !== 'expense' || t.date < period.start || t.date > period.end) continue
+    const b = bucketOfTx(t, byCat, bucketIds)
     if (!b) continue
     const w = weeks.findIndex((x) => t.date >= x.start && t.date <= x.end)
     if (w < 0) continue

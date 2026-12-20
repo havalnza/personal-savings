@@ -59,6 +59,12 @@ export interface Transaction extends BaseRecord {
   date: ISODate
   categoryId?: ID // not used for transfers
   potId?: ID // expense: which pot it comes out of; income: optional pot to add to
+  /**
+   * Expenses: the weekly plan line this money comes from (e.g. personal cash).
+   * '' = chosen not to come from weekly money (e.g. taken from a pot).
+   * undefined = older records: counted by category unless taken from one of your own pots.
+   */
+  weeklyId?: ID
   accountId: ID
   toAccountId?: ID // transfers only
   merchant?: string
