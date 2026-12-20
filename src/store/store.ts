@@ -7,6 +7,8 @@ import type {
   Account,
   AppData,
   Category,
+  Debt,
+  DebtPayment,
   ID,
   IncomeSource,
   Pot,
@@ -126,6 +128,8 @@ function migrate(d: AppData): AppData {
     pots: (d.pots ?? base.pots).map((p) => withIcon(p, 'piggy')),
     accounts: (d.accounts ?? base.accounts).map((a) => withIcon(a, 'bank')),
     incomeSources: (d.incomeSources ?? base.incomeSources).map((s) => withIcon(s, 'work')),
+    // v5: debts (money lent and borrowed)
+    debts: d.debts ?? [],
   }
 }
 
@@ -307,8 +311,32 @@ export const actions = {
         transactions: d.transactions
           .filter((t) => !(t.type === 'transfer' && (t.accountId === id || t.toAccountId === id)))
           .map((t) => (t.accountId === id ? { ...t, accountId: fallback } : t)),
+        debts: d.debts.map((x) => ({
+          ...x,
+          accountId: x.accountId === id ? fallback : x.accountId,
+          payments: x.payments.map((p) => (p.accountId === id ? { ...p, accountId: fallback } : p)),
+        })),
       }
     }, 'Account deleted')
+  },
+
+  // Debts
+  saveDebt(debt: Debt) {
+    const isNew = !useStore.getState().data.debts.some((x) => x.id === debt.id)
+    commit((d) => ({ ...d, debts: upsert(d.debts, debt) }), isNew ? undefined : 'Debt updated')
+    if (isNew) toast('Debt added')
+  },
+  deleteDebt(id: ID) {
+    commit((d) => ({ ...d, debts: d.debts.filter((x) => x.id !== id) }), 'Debt deleted')
+  },
+  addDebtPayment(debtId: ID, p: DebtPayment) {
+    commit((d) => ({ ...d, debts: d.debts.map((x) => (x.id === debtId ? stamp({ ...x, payments: [...x.payments, p] }) : x)) }), 'Payment recorded')
+  },
+  deleteDebtPayment(debtId: ID, paymentId: ID) {
+    commit(
+      (d) => ({ ...d, debts: d.debts.map((x) => (x.id === debtId ? stamp({ ...x, payments: x.payments.filter((p) => p.id !== paymentId) }) : x)) }),
+      'Payment deleted',
+    )
   },
 
   // Settings

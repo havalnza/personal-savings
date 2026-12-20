@@ -1,4 +1,4 @@
-import { AlertTriangle, Banknote, ChevronRight, Eye, EyeOff, Minus, Moon, Plus, Settings, Sun, Pencil } from 'lucide-react'
+import { AlertTriangle, Banknote, ChevronRight, Eye, EyeOff, Minus, Moon, Plus, Settings, Sun, Pencil, Timer } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { TransactionRow } from '../components/TransactionRow'
@@ -9,7 +9,9 @@ import { nextPaydayInfo } from '../lib/ops'
 import { currentWeek } from '../lib/weeks'
 import { WeekLines } from '../components/WeekLines'
 import { WeeklyAmountsForm, WeeklyAmountsSheet, needsWeeklyAmounts } from '../components/WeeklyAmounts'
-import { parseISO, todayISO } from '../lib/dates'
+import { parseISO } from '../lib/dates'
+import { CountdownText, useToday } from '../components/Countdown'
+import { DebtsCard } from '../components/DebtsCard'
 import { useColor, useData, useIsDark } from '../store/hooks'
 import { actions } from '../store/store'
 import { useUI } from '../store/ui'
@@ -29,6 +31,7 @@ export default function Home() {
   const { hideBalance, monthlyBudget } = data.settings
   const [amountsOpen, setAmountsOpen] = useState(false)
   const setup = needsWeeklyAmounts(data)
+  const today = useToday()
 
   const stats = useMemo(() => {
     const balance = totalBalance(data)
@@ -37,9 +40,9 @@ export default function Home() {
     const month = monthTotals(data, currentMonthKey())
     const recent = [...data.transactions].sort((a, b) => (b.date === a.date ? b.createdAt - a.createdAt : b.date.localeCompare(a.date))).slice(0, 5)
     const over = budgetStatuses(data).filter((b) => b.level === 'over')
-    const week = currentWeek(data, todayISO())
+    const week = currentWeek(data, today)
     return { balance, pots, canSpend: balance - saved, month, recent, payday: nextPaydayInfo(data), over, week }
-  }, [data])
+  }, [data, today])
 
   const maps = useMemo(
     () => ({
@@ -108,6 +111,7 @@ export default function Home() {
               <div className="mt-1 text-xs text-white/65">
                 {tr('Spent {a} of {b}', { a: <Money value={stats.week.total.spent} />, b: <Money value={stats.week.total.amount} /> })}
               </div>
+              <CountdownText end={stats.week.end} className="mt-1 block text-xs font-medium text-white/90" label="Week ends in {time}" />
             </Link>
           )}
           <div className="rounded-2xl bg-white/12 px-4 py-3">
@@ -162,12 +166,18 @@ export default function Home() {
             </div>
             <Link to="/weeks" className="text-sm font-medium text-accent">{t('All 4 weeks')}</Link>
           </div>
+          <div className="-mt-2 mb-4 inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent-ink">
+            <Timer size={13} />
+            <CountdownText end={stats.week.end} />
+          </div>
           <WeekLines lines={stats.week.lines} compact />
           <Button size="sm" variant="ghost" className="mt-3 w-full" onClick={() => setAmountsOpen(true)}>
             <Pencil size={14} /> {t('Change amounts')}
           </Button>
         </Card>
       )}
+      <DebtsCard />
+
       <WeeklyAmountsSheet open={amountsOpen} onClose={() => setAmountsOpen(false)} />
 
       {/* This month */}

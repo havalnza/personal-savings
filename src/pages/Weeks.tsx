@@ -1,10 +1,11 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, Users, Wallet } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, Timer, Trash2, Users, Wallet } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { CountdownBlocks, CountdownText, startsInText, useToday } from '../components/Countdown'
 import { TransactionRow } from '../components/TransactionRow'
 import { WeekLines } from '../components/WeekLines'
 import { WeeklyAmountsForm, WeeklyAmountsSheet, needsWeeklyAmounts } from '../components/WeeklyAmounts'
 import { Button, Card, Empty, Field, IconButton, Input, Money, PageHeader, Sheet, cx } from '../components/ui'
-import { format, monthLabel, parseISO, todayISO } from '../lib/dates'
+import { format, monthLabel, parseISO } from '../lib/dates'
 import { uid } from '../lib/id'
 import { centsToInput, parseMoney } from '../lib/money'
 import { PALETTE } from '../lib/palette'
@@ -21,7 +22,8 @@ export const range = (w: { start: string; end: string }) =>
 
 export default function Weeks() {
   const data = useData()
-  const [anchor, setAnchor] = useState(todayISO())
+  const today = useToday()
+  const [anchor, setAnchor] = useState(today)
   const [editing, setEditing] = useState(false)
   const [amountsOpen, setAmountsOpen] = useState(false)
   const setup = needsWeeklyAmounts(data)
@@ -32,7 +34,6 @@ export default function Weeks() {
     ? `${format(parseISO(period.start), 'd MMM')} – ${format(parseISO(period.end), 'd MMM yyyy')}`
     : monthLabel(period.start.slice(0, 7), 'long')
   const buckets = data.settings.weekly?.buckets ?? []
-  const today = todayISO()
   const maps = useMemo(
     () => ({
       cats: new Map(data.categories.map((c) => [c.id, c])),
@@ -41,6 +42,7 @@ export default function Weeks() {
     }),
     [data.categories, data.pots, data.accounts],
   )
+  const thisWeek = weeks.find((w) => today >= w.start && today <= w.end)
   const monthPlan = buckets.reduce((s, b) => s + b.amount * 4, 0)
   const monthSpent = weeks.reduce((s, w) => s + w.lines.reduce((x, l) => x + l.spent, 0), 0)
 
@@ -70,6 +72,10 @@ export default function Weeks() {
         <IconButton label="Next month" onClick={() => go(1)}><ChevronRight size={20} className="rtl:-scale-x-100" /></IconButton>
       </div>
 
+      {!setup && buckets.length > 0 && thisWeek && (
+        <CountdownBlocks end={thisWeek.end} className="mb-4" label={t('Week {n} ends in', { n: thisWeek.index + 1 })} />
+      )}
+
       {setup ? (
         <Card className="p-5">
           <h2 className="font-semibold">{t('Set your weekly money')}</h2>
@@ -85,7 +91,7 @@ export default function Weeks() {
       ) : (
         <div className="grid gap-4">
           {weeks.map((w) => (
-            <WeekCard key={w.start} week={w} now={today >= w.start && today <= w.end} past={today > w.end} maps={maps} />
+            <WeekCard key={w.start} week={w} today={today} maps={maps} />
           ))}
         </div>
       )}
@@ -96,8 +102,10 @@ export default function Weeks() {
   )
 }
 
-function WeekCard({ week, now, past, maps }: { week: WeekReport; now: boolean; past: boolean; maps: Maps }) {
+function WeekCard({ week, today, maps }: { week: WeekReport; today: string; maps: Maps }) {
   const [open, setOpen] = useState(false)
+  const now = today >= week.start && today <= week.end
+  const past = today > week.end
   return (
     <Card className={cx('p-5', now && 'border-accent ring-1 ring-accent')}>
       <div className="mb-4 flex items-center justify-between gap-2">
@@ -113,9 +121,16 @@ function WeekCard({ week, now, past, maps }: { week: WeekReport; now: boolean; p
         ) : past ? (
           <span className="text-xs text-faint">{t('Finished')}</span>
         ) : (
-          <span className="text-xs text-faint">{t('Coming up')}</span>
+          <span className="text-xs text-faint">{startsInText(week.start, today)}</span>
         )}
       </div>
+
+      {now && (
+        <div className="-mt-2 mb-4 inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent-ink">
+          <Timer size={13} />
+          <CountdownText end={week.end} />
+        </div>
+      )}
 
       {week.lines.length > 1 && (
         <div className="mb-4 flex items-baseline justify-between gap-2 rounded-xl bg-elev px-3 py-2.5">

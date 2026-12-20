@@ -164,6 +164,28 @@ export interface WeeklyPlan {
   buckets: WeeklyBucket[]
 }
 
+/** Money you lent to someone (they owe you) or borrowed from someone (you owe them). */
+export interface DebtPayment {
+  id: ID
+  date: ISODate
+  amount: Cents
+  /** Your account the repayment came into (lent) or went out of (borrowed). Empty = balance not changed. */
+  accountId?: ID
+}
+
+export interface Debt extends BaseRecord {
+  person: string
+  direction: 'lent' | 'borrowed'
+  amount: Cents
+  date: ISODate
+  /** Your account the money left (lent) or went into (borrowed). Empty = balance not changed. */
+  accountId?: ID
+  dueDate?: ISODate
+  note?: string
+  payments: DebtPayment[]
+  createdAt: number
+}
+
 export type ThemeMode = 'light' | 'dark' | 'system'
 
 export interface Settings {
@@ -189,6 +211,7 @@ export interface AppData {
   paydays: Payday[]
   potTransfers: PotTransfer[]
   recurring: Recurring[]
+  debts: Debt[]
 }
 
-export const SCHEMA_VERSION = 4
+export const SCHEMA_VERSION = 5

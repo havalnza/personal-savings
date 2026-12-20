@@ -17,6 +17,14 @@ export function accountBalances(data: AppData, upTo?: ISODate): Map<ID, Cents> {
       if (t.toAccountId) m.set(t.toAccountId, (m.get(t.toAccountId) ?? 0) + t.amount)
     }
   }
+  // Lending takes money out of an account, borrowing puts it in; repayments go the other way.
+  // This is not spending or income, so it only changes balances.
+  const add = (id: ID | undefined, v: Cents) => id && m.has(id) && m.set(id, (m.get(id) ?? 0) + v)
+  for (const d of data.debts ?? []) {
+    const sign = d.direction === 'lent' ? -1 : 1
+    if (!(upTo && d.date > upTo)) add(d.accountId, sign * d.amount)
+    for (const p of d.payments) if (!(upTo && p.date > upTo)) add(p.accountId, -sign * p.amount)
+  }
   return m
 }
 
