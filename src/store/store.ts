@@ -141,6 +141,26 @@ function migrate(d: AppData): AppData {
       },
     }
   }
+  // v8: more built-in spending categories (added before "Other"); coffee and clothes count as personal cash
+  if ((d.schemaVersion ?? 1) < 8 && d.categories) {
+    const have = new Set(d.categories.map((c) => c.id))
+    const added = base.categories.filter((c) => c.kind === 'expense' && !have.has(c.id))
+    if (added.length) {
+      const lang = d.settings?.language ?? 'en'
+      const named = added.map((c) => ({ ...c, name: translateName(c.name, lang) }))
+      const i = d.categories.findIndex((c) => c.id === 'cat_other')
+      const categories = i >= 0 ? [...d.categories.slice(0, i), ...named, ...d.categories.slice(i)] : [...d.categories, ...named]
+      const weekly = d.settings?.weekly && {
+        ...d.settings.weekly,
+        buckets: d.settings.weekly.buckets.map((b) => {
+          if (b.id !== 'wk_personal') return b
+          const extra = ['cat_coffee', 'cat_clothes'].filter((id) => !have.has(id) && !b.categoryIds.includes(id))
+          return { ...b, categoryIds: [...b.categoryIds, ...extra] }
+        }),
+      }
+      d = { ...d, categories, settings: { ...d.settings, weekly } }
+    }
+  }
   // v1 stored emojis; v2 stores simple icon keys
   return {
     ...base,

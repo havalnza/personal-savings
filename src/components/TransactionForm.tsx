@@ -1,4 +1,4 @@
-import { Camera, ChevronDown, MoreHorizontal, Trash2, X } from 'lucide-react'
+import { Camera, ChevronDown, MoreHorizontal, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { todayISO } from '../lib/dates'
 import { iconFor } from '../lib/icons'
@@ -12,7 +12,8 @@ import { useColor, useData, useMoney } from '../store/hooks'
 import { actions } from '../store/store'
 import { toast } from '../store/toast'
 import { useUI } from '../store/ui'
-import { Button, Field, IconBadge, Input, Segmented, Select, Sheet, Textarea, Toggle, cx } from './ui'
+import { Button, Field, IconBadge, IconPicker, Input, Segmented, Select, Sheet, Textarea, Toggle, cx } from './ui'
+import { PALETTE } from '../lib/palette'
 import { t } from '../lib/i18n'
 
 function AccountIcon({ icon }: { icon: string }) {
@@ -54,6 +55,7 @@ export function TransactionForm() {
   const [f, setF] = useState<FormState | null>(null)
   const [error, setError] = useState('')
   const [showAllCats, setShowAllCats] = useState(false)
+  const [newCat, setNewCat] = useState(false)
   const [more, setMore] = useState(false)
   /** True once a pot was picked on purpose (or the form was opened from a pot), so category doesn't change it. */
   const [potPicked, setPotPicked] = useState(false)
@@ -118,6 +120,15 @@ export function TransactionForm() {
   }, [data.transactions])
 
   const balances = useMemo(() => potBalances(data), [data])
+  /** The things you bought most recently, as quick picks. */
+  const recentItems = useMemo(() => {
+    const out: string[] = []
+    for (let i = data.transactions.length - 1; i >= 0 && out.length < 6; i--) {
+      const t = data.transactions[i]
+      if (t.type === (f?.type ?? 'expense') && t.merchant && !out.includes(t.merchant)) out.push(t.merchant)
+    }
+    return out
+  }, [data.transactions, f?.type])
   const week = useMemo(() => currentWeek(data, f?.date || todayISO()), [data, f?.date])
   const weekLines = week.lines.filter((l) => l.bucket.amount > 0)
 
@@ -125,7 +136,7 @@ export function TransactionForm() {
   const set = (patch: Partial<FormState>) => setF((s) => (s ? { ...s, ...patch } : s))
   const sym = currencySymbol(data.settings.currency, data.settings.locale)
   const cats = data.categories.filter((c) => c.kind === (f.type === 'income' ? 'income' : 'expense'))
-  const visibleCats = showAllCats ? cats : cats.slice(0, 7)
+  const visibleCats = showAllCats ? cats : cats.slice(0, 11)
   const selectedHidden = !showAllCats && f.categoryId && !visibleCats.some((c) => c.id === f.categoryId)
 
   const onMerchant = (v: string) => {
@@ -353,6 +364,81 @@ export function TransactionForm() {
           {error && <p className="mt-1 text-sm font-medium text-bad">{t(error)}</p>}
         </div>
 
+        {f.type !== 'transfer' && (
+          <div>
+            <label className="block">
+              <span className="mb-1.5 block text-[13px] font-medium text-muted">{t(f.type === 'expense' ? 'What did you buy?' : 'Where is it from?')}</span>
+              <Input
+                list="merchant-list"
+                value={f.merchant}
+                placeholder={f.type === 'expense' ? 'e.g. Shoes, lunch, phone credit' : 'e.g. Salary'}
+                onChange={(e) => onMerchant(e.target.value)}
+                className="text-[15px]"
+              />
+            </label>
+            <datalist id="merchant-list">
+              {[...merchants.keys()].slice(0, 200).map((m) => <option key={m} value={m} />)}
+            </datalist>
+            {!f.merchant && recentItems.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {recentItems.map((m) => (
+                  <button key={m} type="button" onClick={() => onMerchant(m)} className="cursor-pointer rounded-full border border-line px-2.5 py-1 text-xs text-muted transition hover:bg-elev">
+                    {m}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {f.type !== 'transfer' && (
+          <div>
+            <div className="mb-2 text-[13px] font-medium text-muted">{t('Category')}</div>
+            <div className="grid grid-cols-4 gap-2">
+              {visibleCats.map((c) => {
+                const active = f.categoryId === c.id
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      onCategory(c.id)
+                      setError('')
+                    }}
+                    className={cx(
+                      'flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border px-1 py-2.5 text-center text-xs font-medium transition',
+                      active ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line hover:bg-elev',
+                    )}
+                  >
+                    <IconBadge icon={c.icon} color={color(c.color)} size={30} />
+                    <span className="line-clamp-2 leading-tight break-words">{c.name}</span>
+                  </button>
+                )
+              })}
+              {cats.length > 11 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllCats((v) => !v)}
+                  className={cx('flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line py-2.5 text-xs font-medium text-muted hover:bg-elev', selectedHidden && 'border-accent text-accent-ink')}
+                >
+                  <MoreHorizontal size={22} />
+                  {showAllCats ? t('Less') : selectedHidden ? data.categories.find((c) => c.id === f.categoryId)?.name : t('More')}
+                </button>
+              )}
+              {(showAllCats || cats.length <= 11) && (
+                <button
+                  type="button"
+                  onClick={() => setNewCat(true)}
+                  className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-accent/50 py-2.5 text-xs font-medium text-accent-ink hover:bg-accent-soft"
+                >
+                  <Plus size={22} />
+                  {t('New category')}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {f.type === 'expense' && (
           <div>
             <div className="mb-2 text-[13px] font-medium text-muted">{t('Which money is this from?')}</div>
@@ -426,44 +512,6 @@ export function TransactionForm() {
           </div>
         )}
 
-        {f.type !== 'transfer' && (
-          <div>
-            <div className="mb-2 text-[13px] font-medium text-muted">{t('Category')}</div>
-            <div className="grid grid-cols-4 gap-2">
-              {visibleCats.map((c) => {
-                const active = f.categoryId === c.id
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => {
-                      onCategory(c.id)
-                      setError('')
-                    }}
-                    className={cx(
-                      'flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border px-1 py-2.5 text-center text-xs font-medium transition',
-                      active ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line hover:bg-elev',
-                    )}
-                  >
-                    <IconBadge icon={c.icon} color={color(c.color)} size={30} />
-                    <span className="line-clamp-2 leading-tight break-words">{c.name}</span>
-                  </button>
-                )
-              })}
-              {cats.length > 7 && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllCats((v) => !v)}
-                  className={cx('flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line py-2.5 text-xs font-medium text-muted hover:bg-elev', selectedHidden && 'border-accent text-accent-ink')}
-                >
-                  <MoreHorizontal size={22} />
-                  {showAllCats ? t('Less') : selectedHidden ? data.categories.find((c) => c.id === f.categoryId)?.name : t('More')}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
         {f.type === 'transfer' && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="From account">
@@ -497,13 +545,6 @@ export function TransactionForm() {
             )}
           </div>
         )}
-
-        <Field label="Description (optional)">
-          <Input list="merchant-list" value={f.merchant} placeholder={f.type === 'expense' ? 'e.g. Supermarket' : f.type === 'income' ? 'e.g. Salary' : undefined} onChange={(e) => onMerchant(e.target.value)} />
-          <datalist id="merchant-list">
-            {[...merchants.keys()].slice(0, 200).map((m) => <option key={m} value={m} />)}
-          </datalist>
-        </Field>
 
         <div>
           <div className="mb-2 text-[13px] font-medium text-muted">{t('Date')}</div>
@@ -585,6 +626,64 @@ export function TransactionForm() {
             )}
           </div>
         )}
+      </div>
+      <NewCategorySheet
+        open={newCat}
+        kind={f.type === 'income' ? 'income' : 'expense'}
+        onClose={() => setNewCat(false)}
+        onCreated={(id) => {
+          setNewCat(false)
+          onCategory(id)
+          setShowAllCats(true)
+        }}
+      />
+    </Sheet>
+  )
+}
+
+/** Make your own category without leaving the form. */
+function NewCategorySheet({ open, kind, onClose, onCreated }: { open: boolean; kind: 'expense' | 'income'; onClose: () => void; onCreated: (id: string) => void }) {
+  const color = useColor()
+  const [name, setName] = useState('')
+  const [icon, setIcon] = useState('other')
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (open) {
+      setName('')
+      setIcon('other')
+      setError('')
+    }
+  }, [open])
+  const c = PALETTE[(name.length * 7) % PALETTE.length].light
+  const save = () => {
+    if (!name.trim()) return setError(t('Enter a name'))
+    const id = uid('cat')
+    actions.saveCategory({ id, name: name.trim(), icon, color: c, kind, updatedAt: Date.now() })
+    onCreated(id)
+  }
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="New category"
+      footer={
+        <div>
+          {error && <p className="mb-2 text-sm font-medium text-bad">{error}</p>}
+          <Button variant="primary" size="lg" className="w-full" onClick={save}>{t('Save')}</Button>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        <div className="flex items-end gap-3">
+          <IconBadge icon={icon} color={color(c)} size={44} />
+          <Field label="Name" className="flex-1">
+            <Input autoFocus value={name} placeholder="e.g. Cigarettes, Hookah, Car wash" onChange={(e) => { setName(e.target.value); setError('') }} onKeyDown={(e) => e.key === 'Enter' && save()} />
+          </Field>
+        </div>
+        <div>
+          <div className="mb-2 text-[13px] font-medium text-muted">{t('Icon')}</div>
+          <IconPicker value={icon} onChange={setIcon} color={color(c)} />
+        </div>
       </div>
     </Sheet>
   )

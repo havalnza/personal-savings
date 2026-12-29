@@ -751,4 +751,15 @@ export const AR: Record<string, string> = {
   'Borrowing undone': 'تم التراجع عن الاستعارة',
   'Move leftover money to the next week': 'انقل المال المتبقي إلى الأسبوع التالي',
   'When a week ends with money left, the next week gets it too': 'عندما ينتهي أسبوع وفيه مال متبقٍ، يُضاف إلى الأسبوع التالي',
+  // More spending options
+  'Coffee & snacks': 'قهوة ووجبات خفيفة',
+  'Phone & internet': 'الهاتف والإنترنت',
+  'Home & furniture': 'المنزل والأثاث',
+  'Car repair': 'تصليح السيارة',
+  'Sport & gym': 'الرياضة والنادي',
+  'Charity': 'صدقة وتبرعات',
+  'What did you buy?': 'ماذا اشتريت؟',
+  'Where is it from?': 'من أين هذا المال؟',
+  'e.g. Shoes, lunch, phone credit': 'مثلاً حذاء، غداء، رصيد هاتف',
+  'e.g. Cigarettes, Hookah, Car wash': 'مثلاً سجائر، أرگيلة، غسيل سيارة',
 }

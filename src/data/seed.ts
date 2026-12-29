@@ -49,7 +49,7 @@ export function defaultWeeklyPlan(): WeeklyPlan {
     buckets: [
       {
         id: 'wk_personal', name: 'Personal cash', icon: 'wallet', color: P(0), amount: 0,
-        categoryIds: ['cat_dining', 'cat_shopping', 'cat_fun', 'cat_personal', 'cat_gifts', 'cat_transport', 'cat_other'],
+        categoryIds: ['cat_dining', 'cat_coffee', 'cat_shopping', 'cat_clothes', 'cat_fun', 'cat_personal', 'cat_gifts', 'cat_transport', 'cat_other'],
       },
       { id: 'wk_gas', name: 'Car gas', icon: 'fuel', color: P(3), amount: 0, categoryIds: ['cat_fuel'] },
     ],
@@ -89,6 +89,17 @@ export function defaultCategories(): Category[] {
     e('cat_personal', 'Personal care', 'scissors', N(2)),
     e('cat_gifts', 'Gifts', 'gift', N(0)),
     e('cat_education', 'Education', 'school', N(1)),
+    // Added in v8
+    e('cat_coffee', 'Coffee & snacks', 'coffee', P(2)),
+    e('cat_clothes', 'Clothes', 'shirt', P(4)),
+    e('cat_phone', 'Phone & internet', 'phone', P(6)),
+    e('cat_pharmacy', 'Pharmacy', 'pill', N(0)),
+    e('cat_kids', 'Kids', 'baby', P(7)),
+    e('cat_home', 'Home & furniture', 'sofa', P(0)),
+    e('cat_car_repair', 'Car repair', 'tools', P(3)),
+    e('cat_family', 'Family', 'family', P(1)),
+    e('cat_sport', 'Sport & gym', 'gym', P(5)),
+    e('cat_charity', 'Charity', 'heart', N(1)),
     e('cat_other', 'Other', 'other', N(2)),
     i('cat_salary', 'Salary', 'work', P(0)),
     i('cat_freelance', 'Freelance', 'laptop', P(1)),
